@@ -131,8 +131,10 @@ android {
     }
 
     sourceSets {
-        getByName("preview").res.srcDirs("src/beta/res")
-        getByName("benchmark").res.srcDirs("src/debug/res")
+        // KMK -->
+        getByName("preview").res.directories.add("src/beta/res")
+        // KMK <--
+        getByName("benchmark").res.directories.add("src/debug/res")
     }
 
     // KMK -->
@@ -194,10 +196,6 @@ android {
         viewBinding = true
         buildConfig = true
         aidl = true
-
-        // Disable some unused things
-        renderScript = false
-        shaders = false
     }
 
     lint {
