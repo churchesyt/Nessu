@@ -280,7 +280,7 @@ class ExtensionsScreenModel(
         extensionManager.setExtensionHidden(packageName, hidden)
     }
 
-    fun restoreHidden(packageName: String) = extensionManager.setExtensionHidden(packageName, false)
+    fun setHiddenPackages(packages: Set<String>, hidden: Boolean) = extensionManager.setExtensionsHidden(packages, hidden)
     // KMK <--
 
     @Immutable
@@ -294,7 +294,7 @@ class ExtensionsScreenModel(
         // KMK -->
         val nsfwOnly: Boolean = false,
         val showHidden: Boolean = false,
-        val hidden: Map<String, String> = emptyMap(),
+        val hidden: Map<String, Extension?> = emptyMap(),
         // KMK <--
     ) {
         val isEmpty = items.isEmpty()

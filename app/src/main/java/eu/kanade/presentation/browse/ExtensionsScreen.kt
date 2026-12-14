@@ -366,11 +366,13 @@ private fun ExtensionItem(
 }
 
 @Composable
-private fun ExtensionItemContent(
+// KMK -->
+internal fun ExtensionItemContent(
     extension: Extension,
     installStep: InstallStep,
     modifier: Modifier = Modifier,
 ) {
+    // KMK <--
     Column(
         modifier = modifier.padding(start = MaterialTheme.padding.medium),
     ) {

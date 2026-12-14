@@ -6,4 +6,8 @@
     <string name="ext_hide">Ocultar</string>
     <string name="ext_unhide">Mostrar</string>
     <string name="ext_show_list">Volver a extensiones</string>
+    <string name="ext_batch_hide">Ocultar en lote</string>
+    <string name="ext_batch_show">Mostrar en lote</string>
+    <string name="ext_batch_hide_count">Ocultar seleccionadas (%1$d)</string>
+    <string name="ext_batch_show_count">Mostrar seleccionadas (%1$d)</string>
 </resources>

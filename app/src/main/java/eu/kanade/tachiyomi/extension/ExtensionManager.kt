@@ -509,16 +509,18 @@ class ExtensionManager(
     }
 
     // KMK -->
+    fun setExtensionHidden(packageName: String, hidden: Boolean) = setExtensionsHidden(setOf(packageName), hidden)
+
     @Synchronized
-    fun setExtensionHidden(packageName: String, hidden: Boolean) {
+    fun setExtensionsHidden(packageNames: Set<String>, hidden: Boolean) {
+        if (packageNames.isEmpty()) return
         val packages = preferences.hiddenExtensionPackages
-        packages.set(if (hidden) packages.get() + packageName else packages.get() - packageName)
-        if (hidden && (packageName in installedExtensionMapFlow.value || packageName in untrustedExtensionMapFlow.value)) {
-            rememberHiddenInstallation(packageName)
-        } else if (!hidden) {
-            val installed = preferences.hiddenInstalledExtensionPackages
-            installed.set(installed.get() - packageName)
-        }
+        val installed = preferences.hiddenInstalledExtensionPackages
+        packages.set(if (hidden) packages.get() + packageNames else packages.get() - packageNames)
+        val installedPackages = installedExtensionMapFlow.value.keys + untrustedExtensionMapFlow.value.keys
+        installed.set(
+            if (hidden) installed.get() + packageNames.intersect(installedPackages) else installed.get() - packageNames,
+        )
         updatePendingUpdatesCount()
     }
 

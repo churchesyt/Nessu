@@ -2,12 +2,19 @@ package eu.kanade.tachiyomi.ui.browse.extension
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -21,14 +28,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.browse.ExtensionItemContent
 import eu.kanade.presentation.browse.ExtensionScreen
+import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
 import eu.kanade.tachiyomi.extension.model.Extension
+import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
@@ -48,6 +59,12 @@ fun extensionsTab(
     var privateExtensionToUninstall by remember { mutableStateOf<Extension?>(null) }
     // KMK -->
     var extensionForActions by remember { mutableStateOf<Extension?>(null) }
+    var selectingPackages by remember { mutableStateOf(false) }
+    var selectedPackages by remember { mutableStateOf(emptySet<String>()) }
+    fun finishSelection() {
+        selectingPackages = false
+        selectedPackages = emptySet()
+    }
     // KMK <--
 
     return TabContent(
@@ -70,7 +87,14 @@ fun extensionsTab(
             ),
             AppBar.OverflowAction(
                 title = stringResource(if (state.showHidden) KMR.strings.ext_show_list else KMR.strings.ext_hidden),
-                onClick = { extensionsScreenModel.showHidden(!state.showHidden) },
+                onClick = {
+                    finishSelection()
+                    extensionsScreenModel.showHidden(!state.showHidden)
+                },
+            ),
+            AppBar.OverflowAction(
+                title = stringResource(if (state.showHidden) KMR.strings.ext_batch_show else KMR.strings.ext_batch_hide),
+                onClick = { selectingPackages = true },
             ),
             // KMK <--
             AppBar.OverflowAction(
@@ -84,11 +108,36 @@ fun extensionsTab(
         ),
         content = { contentPadding, _ ->
             // KMK -->
-            BackHandler(enabled = state.showHidden || state.searchQuery != null) {
-                if (state.showHidden) extensionsScreenModel.showHidden(false) else extensionsScreenModel.search(null)
+            BackHandler(enabled = selectingPackages || state.showHidden || state.searchQuery != null) {
+                when {
+                    selectingPackages -> finishSelection()
+                    state.showHidden -> extensionsScreenModel.showHidden(false)
+                    else -> extensionsScreenModel.search(null)
+                }
             }
-            if (state.showHidden) {
-                HiddenExtensions(state.hidden, contentPadding, extensionsScreenModel::restoreHidden)
+            if (state.showHidden || selectingPackages) {
+                val entries = if (state.showHidden) {
+                    state.hidden
+                } else {
+                    state.items.values.asSequence().flatten().map { it.extension }
+                        .distinctBy { if (it is Extension.Available) it.packageName else it.pkgName }
+                        .associateBy { if (it is Extension.Available) it.packageName else it.pkgName }
+                }
+                ExtensionVisibilityList(
+                    extensions = entries,
+                    padding = contentPadding,
+                    hidden = state.showHidden,
+                    selected = selectedPackages.takeIf { selectingPackages },
+                    onToggle = { pkgName ->
+                        selectedPackages = if (pkgName in selectedPackages) selectedPackages - pkgName else selectedPackages + pkgName
+                    },
+                    onRestore = { extensionsScreenModel.setHiddenPackages(setOf(it), false) },
+                    onApply = {
+                        extensionsScreenModel.setHiddenPackages(selectedPackages, !state.showHidden)
+                        finishSelection()
+                    },
+                    onCancel = { finishSelection() },
+                )
             } else {
                 ExtensionScreen(
                     state = state,
@@ -159,24 +208,71 @@ fun extensionsTab(
 
 // KMK -->
 @Composable
-private fun HiddenExtensions(extensions: Map<String, String>, padding: PaddingValues, onRestore: (String) -> Unit) {
+private fun ExtensionVisibilityList(
+    extensions: Map<String, Extension?>,
+    padding: PaddingValues,
+    hidden: Boolean,
+    selected: Set<String>?,
+    onToggle: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    onApply: () -> Unit,
+    onCancel: () -> Unit,
+) {
     LazyColumn(contentPadding = padding) {
         item {
+            val title = when {
+                selected == null -> KMR.strings.ext_hidden
+                hidden -> KMR.strings.ext_batch_show
+                else -> KMR.strings.ext_batch_hide
+            }
             Text(
-                text = stringResource(KMR.strings.ext_hidden),
+                text = stringResource(title),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(16.dp),
             )
         }
-        if (extensions.isEmpty()) {
-            item { Text(stringResource(KMR.strings.ext_hidden_empty), Modifier.padding(horizontal = 16.dp)) }
+        if (selected != null) {
+            item {
+                Row(Modifier.padding(horizontal = 8.dp)) {
+                    TextButton(onClick = onApply, enabled = selected.isNotEmpty()) {
+                        Text(stringResource(if (hidden) KMR.strings.ext_batch_show_count else KMR.strings.ext_batch_hide_count, selected.size))
+                    }
+                    TextButton(onClick = onCancel) { Text(stringResource(MR.strings.action_cancel)) }
+                }
+            }
         }
-        items(extensions.entries.sortedBy { it.value.lowercase() }, key = { it.key }) { (packageName, name) ->
+        if (extensions.isEmpty()) {
+            item {
+                Text(
+                    stringResource(if (hidden) KMR.strings.ext_hidden_empty else MR.strings.no_results_found),
+                    Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        items(extensions.entries.sortedBy { (it.value?.name ?: it.key).lowercase() }, key = { it.key }) { (packageName, extension) ->
+            val checked = selected?.contains(packageName) == true
             ListItem(
-                headlineContent = { Text(name) },
-                supportingContent = { if (name != packageName) Text(packageName) },
+                modifier = if (selected == null) {
+                    Modifier
+                } else {
+                    Modifier.toggleable(value = checked, role = Role.Checkbox) { onToggle(packageName) }
+                },
+                headlineContent = {
+                    if (extension == null) {
+                        Text(packageName)
+                    } else {
+                        ExtensionItemContent(extension, InstallStep.Idle)
+                    }
+                },
+                leadingContent = extension?.let { { ExtensionIcon(it, Modifier.size(40.dp)) } },
                 trailingContent = {
-                    TextButton(onClick = { onRestore(packageName) }) { Text(stringResource(KMR.strings.ext_unhide)) }
+                    if (selected != null) {
+                        Checkbox(checked = checked, onCheckedChange = null)
+                    } else {
+                        IconButton(onClick = { onRestore(packageName) }) {
+                            Icon(Icons.Outlined.Visibility, contentDescription = stringResource(KMR.strings.ext_unhide))
+                        }
+                    }
                 },
             )
         }

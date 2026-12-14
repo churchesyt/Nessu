@@ -262,4 +262,8 @@
     <string name="ext_hide">Hide</string>
     <string name="ext_unhide">Show</string>
     <string name="ext_show_list">Back to extensions</string>
+    <string name="ext_batch_hide">Hide in bulk</string>
+    <string name="ext_batch_show">Show in bulk</string>
+    <string name="ext_batch_hide_count">Hide selected (%1$d)</string>
+    <string name="ext_batch_show_count">Show selected (%1$d)</string>
 </resources>

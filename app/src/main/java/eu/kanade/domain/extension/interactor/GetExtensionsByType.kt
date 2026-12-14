@@ -26,7 +26,7 @@ class GetExtensionsByType(
         ) { enabledLanguages, _installed, _untrusted, _available, hiddenPackages ->
             // KMK -->
             val extensionsByPackage = (_available + _untrusted + _installed).associateBy { it.pkgName }
-            val hidden = hiddenPackages.associateWith { extensionsByPackage[it]?.name ?: it }
+            val hidden = hiddenPackages.associateWith { extensionsByPackage[it] }
             // KMK <--
             val (updates, installed) = _installed
                 // KMK -->
