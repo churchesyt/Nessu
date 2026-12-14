@@ -10,7 +10,6 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleAuthorizationCodeToken
 import com.google.api.client.googleapis.auth.oauth2.GoogleClientSecrets
 import com.google.api.client.googleapis.auth.oauth2.GoogleCredential
 import com.google.api.client.googleapis.auth.oauth2.GoogleTokenResponse
-import com.google.api.client.http.ByteArrayContent
 import com.google.api.client.http.InputStreamContent
 import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
@@ -18,6 +17,7 @@ import com.google.api.services.drive.Drive
 import com.google.api.services.drive.DriveScopes
 import com.google.api.services.drive.model.File
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.util.system.toast
@@ -28,7 +28,6 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import logcat.logcat
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
@@ -37,7 +36,6 @@ import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
@@ -194,7 +192,10 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
         }
         // KMK -->
         try {
-            withIOContext { writeDownloadableBackup(drive, backup) }
+            val uploaded = withIOContext { writeDownloadableBackup(drive) }
+            if (!uploaded) {
+                withUIContext { context.toast(context.stringResource(KMR.strings.nessu_drive_no_auto_backup)) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -205,19 +206,8 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
     }
 
     // KMK -->
-    private fun writeDownloadableBackup(drive: Drive, backup: Backup) {
-        val safeBackup = backup.copy(
-            backupPreferences = backup.backupPreferences.filterNot { Preference.isPrivate(it.key) },
-            backupSourcePreferences = backup.backupSourcePreferences.map { source ->
-                source.copy(prefs = source.prefs.filterNot { Preference.isPrivate(it.key) })
-            },
-        )
-        val compressed = ByteArrayOutputStream().apply {
-            GZIPOutputStream(this).use { gzip ->
-                gzip.write(protoBuf.encodeToByteArray(Backup.serializer(), safeBackup))
-            }
-        }.toByteArray()
-        val media = ByteArrayContent("application/octet-stream", compressed)
+    private fun writeDownloadableBackup(drive: Drive): Boolean {
+        val backup = BackupCreator.latestAutomaticBackup(context) ?: return false
         val fileId = drive.files().list()
             .setSpaces("drive")
             .setQ("trashed = false and 'root' in parents and appProperties has { key='nessuBackup' and value='latest' }")
@@ -230,11 +220,15 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
             name = "Nessu-backup.tachibk"
             appProperties = mapOf("nessuBackup" to "latest")
         }
-        if (fileId == null) {
-            drive.files().create(metadata, media).setFields("id").execute()
-        } else {
-            drive.files().update(fileId, metadata, media).setFields("id").execute()
+        backup.openInputStream().use { input ->
+            val media = InputStreamContent("application/octet-stream", input)
+            if (fileId == null) {
+                drive.files().create(metadata, media).setFields("id").execute()
+            } else {
+                drive.files().update(fileId, metadata, media).setFields("id").execute()
+            }
         }
+        return true
     }
     // KMK <--
 

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.create
 import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
@@ -21,6 +22,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import okio.buffer
@@ -33,6 +35,7 @@ import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.GetMergedManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -162,7 +165,21 @@ class BackupCreator(
     internal fun backupAppPreferences(options: BackupOptions): List<BackupPreference> {
         if (!options.appSettings) return emptyList()
 
-        return preferenceBackupCreator.createApp(includePrivatePreferences = options.privateSettings)
+        // KMK -->
+        val trackerCredentialKeys = if (isAutoBackup && !options.privateSettings) {
+            val preferences = Injekt.get<TrackPreferences>()
+            Injekt.get<TrackerManager>().trackers.flatMapTo(mutableSetOf()) { tracker ->
+                listOf(
+                    preferences.trackUsername(tracker).key(),
+                    preferences.trackPassword(tracker).key(),
+                    preferences.trackToken(tracker).key(),
+                )
+            }
+        } else {
+            emptySet()
+        }
+        return preferenceBackupCreator.createApp(options.privateSettings, trackerCredentialKeys)
+        // KMK <--
     }
 
     internal suspend fun backupExtensionStores(options: BackupOptions): List<BackupExtensionStore> {
@@ -198,7 +215,26 @@ class BackupCreator(
 
     companion object {
         private const val MAX_AUTO_BACKUPS: Int = 4
-        private val FILENAME_REGEX = """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}.tachibk""".toRegex()
+        // KMK -->
+        private val FILENAME_REGEX = """${Regex.escape(BuildConfig.APPLICATION_ID)}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.tachibk""".toRegex()
+
+        fun latestAutomaticBackup(context: Context): UniFile? {
+            val directory = Injekt.get<StorageManager>().getAutomaticBackupsDirectory() ?: return null
+            val validator = BackupFileValidator(context)
+            return directory.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
+                .orEmpty()
+                .sortedByDescending { it.name }
+                .firstOrNull { file ->
+                    file.isFile && try {
+                        validator.validate(file.uri)
+                        true
+                    } catch (e: IllegalStateException) {
+                        logcat(LogPriority.WARN, e) { "Skipping an unreadable automatic backup" }
+                        false
+                    }
+                }
+        }
+        // KMK <--
 
         fun getFilename(): String {
             val date = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.ENGLISH).format(Date())

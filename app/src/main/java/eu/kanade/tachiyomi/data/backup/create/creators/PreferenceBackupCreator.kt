@@ -22,10 +22,12 @@ class PreferenceBackupCreator(
     private val preferenceStore: PreferenceStore = Injekt.get(),
 ) {
 
-    fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
+    // KMK -->
+    fun createApp(includePrivatePreferences: Boolean, includedPrivateKeys: Set<String> = emptySet()): List<BackupPreference> {
         return preferenceStore.getAll().toBackupPreferences()
-            .withPrivatePreferences(includePrivatePreferences)
+            .filter { includePrivatePreferences || !Preference.isPrivate(it.key) || it.key in includedPrivateKeys }
     }
+    // KMK <--
 
     fun createSource(includePrivatePreferences: Boolean): List<BackupSourcePreferences> {
         return sourceManager.getAll()

@@ -255,4 +255,5 @@
     <string name="nessu_chapter_number">Custom number</string>
     <string name="nessu_chapter_number_hint">Use a number such as 6 or 6.5 to set the reading order. Leave blank to use the source number.</string>
     <string name="nessu_drive_backup_failed">Sync completed, but the downloadable Google Drive backup could not be saved.</string>
+    <string name="nessu_drive_no_auto_backup">Sync completed, but there is no automatic backup to upload to Google Drive yet.</string>
 </resources>
