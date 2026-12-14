@@ -94,6 +94,11 @@ class ExtensionManager(
 
     init {
         initExtensions()
+        // KMK -->
+        val missing = preferences.hiddenInstalledExtensionPackages.get() - installedExtensionMapFlow.value.keys -
+            untrustedExtensionMapFlow.value.keys
+        missing.forEach { setExtensionHidden(it, false) }
+        // KMK <--
         ExtensionInstallReceiver(InstallationListener()).register(context)
     }
 
@@ -196,11 +201,11 @@ class ExtensionManager(
      * Finds the available extensions in the [api] and updates [availableExtensionMapFlow].
      */
     suspend fun findAvailableExtensions() {
-        val extensions: List<Extension.Available> = try {
+        // KMK -->
+        val catalog = try {
             api.findExtensions()
                 // KMK -->
                 .also { warnAboutChangedStores(it.changedStores) }
-                .extensions
             // KMK <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
@@ -208,6 +213,9 @@ class ExtensionManager(
             return
         }
 
+        val extensions = catalog.extensions
+        if (catalog.catalogComplete) pruneHiddenExtensions(extensions)
+        // KMK <--
         enableAdditionalSubLanguages(extensions)
 
         // KMK -->
@@ -448,6 +456,9 @@ class ExtensionManager(
 
         override fun onExtensionInstalled(extension: Extension.Installed) {
             registerNewExtension(extension.withUpdateCheck())
+            // KMK -->
+            rememberHiddenInstallation(extension.pkgName)
+            // KMK <--
             updatePendingUpdatesCount()
         }
 
@@ -459,13 +470,18 @@ class ExtensionManager(
         override fun onExtensionUntrusted(extension: Extension.Untrusted) {
             installedExtensionMapFlow.value -= extension.pkgName
             untrustedExtensionMapFlow.value += extension
+            // KMK -->
+            rememberHiddenInstallation(extension.pkgName)
+            // KMK <--
             updatePendingUpdatesCount()
         }
 
         override fun onPackageUninstalled(pkgName: String) {
             ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             unregisterExtension(pkgName)
-            updatePendingUpdatesCount()
+            // KMK -->
+            setExtensionHidden(pkgName, false)
+            // KMK <--
         }
     }
 
@@ -492,8 +508,43 @@ class ExtensionManager(
         // KMK <--
     }
 
+    // KMK -->
+    @Synchronized
+    fun setExtensionHidden(packageName: String, hidden: Boolean) {
+        val packages = preferences.hiddenExtensionPackages
+        packages.set(if (hidden) packages.get() + packageName else packages.get() - packageName)
+        if (hidden && (packageName in installedExtensionMapFlow.value || packageName in untrustedExtensionMapFlow.value)) {
+            rememberHiddenInstallation(packageName)
+        } else if (!hidden) {
+            val installed = preferences.hiddenInstalledExtensionPackages
+            installed.set(installed.get() - packageName)
+        }
+        updatePendingUpdatesCount()
+    }
+
+    @Synchronized
+    private fun rememberHiddenInstallation(packageName: String) {
+        if (packageName in preferences.hiddenExtensionPackages.get()) {
+            val installed = preferences.hiddenInstalledExtensionPackages
+            installed.set(installed.get() + packageName)
+        }
+    }
+
+    @Synchronized
+    private fun pruneHiddenExtensions(available: List<Extension.Available>) {
+        val packages = preferences.hiddenExtensionPackages
+        val known = installedExtensionMapFlow.value.keys + untrustedExtensionMapFlow.value.keys +
+            available.map { it.packageName }
+        val hidden = packages.get()
+        val retained = hidden.intersect(known)
+        if (retained != hidden) packages.set(retained)
+    }
+
+    @Synchronized
     private fun updatePendingUpdatesCount() {
-        val pendingUpdateCount = installedExtensionMapFlow.value.values.count { it.hasUpdate }
+        val hidden = preferences.hiddenExtensionPackages.get()
+        val pendingUpdateCount = installedExtensionMapFlow.value.values.count { it.hasUpdate && it.pkgName !in hidden }
+        // KMK <--
         preferences.extensionUpdatesCount.set(pendingUpdateCount)
         if (pendingUpdateCount == 0) {
             ExtensionUpdateNotifier(context).dismiss()

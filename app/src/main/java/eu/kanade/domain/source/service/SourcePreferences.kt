@@ -64,6 +64,13 @@ class SourcePreferences(
     val extensionRepos: Preference<Set<String>> = preferenceStore.getStringSet("extension_repos", emptySet())
 
     val extensionUpdatesCount: Preference<Int> = preferenceStore.getInt("ext_updates_count", 0)
+    // KMK -->
+    val hiddenExtensionPackages: Preference<Set<String>> = preferenceStore.getStringSet("hidden_extension_packages", emptySet())
+    val hiddenInstalledExtensionPackages: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("hidden_installed_extension_packages"),
+        emptySet(),
+    )
+    // KMK <--
 
     val trustedExtensions: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("trusted_extensions"),

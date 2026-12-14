@@ -20,8 +20,18 @@ class GetExtensionsByType(
             extensionManager.installedExtensionsFlow,
             extensionManager.untrustedExtensionsFlow,
             extensionManager.availableExtensionsFlow,
-        ) { enabledLanguages, _installed, _untrusted, _available ->
+            // KMK -->
+            preferences.hiddenExtensionPackages.changes(),
+            // KMK <--
+        ) { enabledLanguages, _installed, _untrusted, _available, hiddenPackages ->
+            // KMK -->
+            val extensionsByPackage = (_available + _untrusted + _installed).associateBy { it.pkgName }
+            val hidden = hiddenPackages.associateWith { extensionsByPackage[it]?.name ?: it }
+            // KMK <--
             val (updates, installed) = _installed
+                // KMK -->
+                .filterNot { it.pkgName in hiddenPackages }
+                // KMK <--
                 .filter { (showNsfwSources || !it.isNsfw) }
                 .sortedWith(
                     compareBy<Extension.Installed> {
@@ -31,9 +41,15 @@ class GetExtensionsByType(
                 .partition { it.hasUpdate }
 
             val untrusted = _untrusted
+                // KMK -->
+                .filterNot { it.pkgName in hiddenPackages }
+                // KMK <--
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
             val available = _available
+                // KMK -->
+                .filterNot { it.packageName in hiddenPackages }
+                // KMK <--
                 .filter { extension ->
                     _installed.none {
                         // KMK -->
@@ -62,7 +78,9 @@ class GetExtensionsByType(
                 }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-            Extensions(updates, installed, available, untrusted)
+            // KMK -->
+            Extensions(updates, installed, available, untrusted, hidden)
+            // KMK <--
         }
     }
 }

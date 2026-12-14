@@ -1,16 +1,22 @@
 package tachiyomi.data.manga
 
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.data.Database
 import tachiyomi.data.DatabaseHandler
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.StringListColumnAdapter
 import tachiyomi.data.UpdateStrategyColumnAdapter
+import tachiyomi.data.chapter.ChapterMapper
+import tachiyomi.domain.chapter.interactor.deduplicateMergedChapters
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
+import tachiyomi.domain.manga.model.MergedMangaReference
 import tachiyomi.domain.manga.repository.MangaRepository
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,12 +62,72 @@ class MangaRepositoryImpl(
     }
 
     override suspend fun getLibraryManga(): List<LibraryManga> {
-        return handler.awaitList { libraryViewQueries.library(MangaMapper::mapLibraryManga) }
+        // KMK -->
+        return handler.await(inTransaction = true) {
+            applyDeduplicatedUnreadCounts(libraryViewQueries.library(MangaMapper::mapLibraryManga).executeAsList())
+        }
+        // KMK <--
     }
 
     override fun getLibraryMangaAsFlow(): Flow<List<LibraryManga>> {
         return handler.subscribeToList { libraryViewQueries.library(MangaMapper::mapLibraryManga) }
+            // KMK -->
+            .map { library ->
+                if (library.none { it.manga.source == MERGED_SOURCE_ID }) return@map library
+                handler.await(inTransaction = true) { applyDeduplicatedUnreadCounts(library) }
+            }
+        // KMK <--
     }
+
+    // KMK -->
+    private fun Database.applyDeduplicatedUnreadCounts(library: List<LibraryManga>): List<LibraryManga> {
+        if (library.none { it.manga.source == MERGED_SOURCE_ID }) return library
+        val noDeduplication = MergedMangaReference.CHAPTER_SORT_NONE.toLong()
+        val references = mergedQueries.selectLibraryDeduplicationReferences(
+            MERGED_SOURCE_ID,
+            noDeduplication,
+            MergedMangaMapper::map,
+        ).executeAsList().groupBy { it.mergeId }
+        if (references.isEmpty()) return library
+
+        val chapters = chaptersQueries.getDeduplicatedLibraryChapterCandidates(
+            MERGED_SOURCE_ID,
+            Manga.CHAPTER_SHOW_NOT_BOOKMARKED,
+            Manga.CHAPTER_SHOW_BOOKMARKED,
+            noDeduplication,
+        ) {
+                mergeId,
+                id,
+                mangaId,
+                url,
+                name,
+                scanlator,
+                read,
+                bookmark,
+                lastPageRead,
+                chapterNumber,
+                sourceOrder,
+                dateFetch,
+                dateUpload,
+                lastModifiedAt,
+                version,
+                isSyncing,
+                memo,
+            ->
+            mergeId to ChapterMapper.mapChapter(
+                id, mangaId, url, name, scanlator, read, bookmark, lastPageRead, chapterNumber, sourceOrder,
+                dateFetch, dateUpload, lastModifiedAt, version, isSyncing, memo,
+            )
+        }.executeAsList().groupBy({ it.first }, { it.second })
+
+        val unreadCounts = references.mapValues { (id, entries) ->
+            deduplicateMergedChapters(entries, chapters[id].orEmpty()).count { !it.read }.toLong()
+        }
+        return library.map { entry ->
+            unreadCounts[entry.id]?.let { entry.copy(deduplicatedUnreadCount = it) } ?: entry
+        }
+    }
+    // KMK <--
 
     override fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>> {
         return handler.subscribeToList { mangasQueries.getFavoriteBySourceId(sourceId, MangaMapper::mapManga) }

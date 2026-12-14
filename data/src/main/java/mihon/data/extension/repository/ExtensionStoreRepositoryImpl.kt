@@ -156,6 +156,7 @@ class ExtensionStoreRepositoryImpl(
                     changedStores = results.mapNotNull {
                         (it.exceptionOrNull() as? ExtensionStoreChangedException)?.changed
                     },
+                    catalogComplete = results.all { it.isSuccess },
                 )
                 // KMK <--
             }

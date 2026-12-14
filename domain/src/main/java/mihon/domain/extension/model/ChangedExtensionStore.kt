@@ -39,4 +39,7 @@ data class ExtensionStoresRefresh(
 data class FetchedExtensions(
     val extensions: List<Extension.Available> = emptyList(),
     val changedStores: List<ChangedExtensionStore> = emptyList(),
+    // KMK -->
+    val catalogComplete: Boolean = false,
+    // KMK <--
 )

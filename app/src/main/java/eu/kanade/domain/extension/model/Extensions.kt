@@ -7,4 +7,7 @@ data class Extensions(
     val installed: List<Extension.Installed>,
     val available: List<Extension.Available>,
     val untrusted: List<Extension.Untrusted>,
+    // KMK -->
+    val hidden: Map<String, String>,
+    // KMK <--
 )

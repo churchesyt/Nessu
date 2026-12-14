@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KMK -->
+    <string name="ext_hidden">Extensiones ocultas</string>
+    <string name="ext_hidden_empty">No hay extensiones ocultas</string>
+    <string name="ext_hide">Ocultar</string>
+    <string name="ext_unhide">Mostrar</string>
+    <string name="ext_show_list">Volver a extensiones</string>
+</resources>

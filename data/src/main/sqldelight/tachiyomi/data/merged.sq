@@ -67,6 +67,21 @@ DELETE FROM merged WHERE merge_url = ?;
 selectAll:
 SELECT * FROM merged;
 
+-- KMK -->
+selectLibraryDeduplicationReferences:
+SELECT member.*
+FROM merged member
+JOIN mangas entry ON entry._id = member.merge_id
+WHERE entry.favorite = 1 AND entry.source = :mergedSource
+AND EXISTS (
+    SELECT 1 FROM merged settings
+    WHERE settings.merge_id = member.merge_id
+      AND settings.manga_source = :mergedSource
+      AND settings.chapter_sort_mode <> :noDeduplication
+)
+ORDER BY member._id;
+-- KMK <--
+
 selectChaptersByMergedId:
 SELECT chapters.*
 FROM (

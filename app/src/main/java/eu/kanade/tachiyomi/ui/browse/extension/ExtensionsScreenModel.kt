@@ -74,8 +74,10 @@ class ExtensionsScreenModel(
                 // KMK <--
                 currentDownloads,
                 getExtensions.subscribe(),
-            ) { predicate, nsfwOnly, downloads, (_updates, _installed, _available, _untrusted) ->
-                buildMap {
+            ) { predicate, nsfwOnly, downloads, (_updates, _installed, _available, _untrusted, hidden) ->
+                // KMK -->
+                val groups = buildMap {
+                    // KMK <--
                     val updates = _updates.filter(predicate).map(extensionMapper(downloads))
                         // KMK -->
                         .filter { !nsfwOnly || it.extension.isNsfw }
@@ -118,12 +120,18 @@ class ExtensionsScreenModel(
                     }
                     // KMK <--
                 }
+                // KMK -->
+                groups to hidden
+                // KMK <--
             }
-                .collectLatest { items ->
+                .collectLatest { (items, hidden) ->
                     mutableState.update { state ->
                         state.copy(
                             isLoading = false,
                             items = items,
+                            // KMK -->
+                            hidden = hidden,
+                            // KMK <--
                         )
                     }
                 }
@@ -262,6 +270,17 @@ class ExtensionsScreenModel(
             it.copy(nsfwOnly = !it.nsfwOnly)
         }
     }
+
+    fun showHidden(show: Boolean) {
+        mutableState.update { it.copy(showHidden = show, searchQuery = null) }
+    }
+
+    fun setHidden(extension: Extension, hidden: Boolean) {
+        val packageName = if (extension is Extension.Available) extension.packageName else extension.pkgName
+        extensionManager.setExtensionHidden(packageName, hidden)
+    }
+
+    fun restoreHidden(packageName: String) = extensionManager.setExtensionHidden(packageName, false)
     // KMK <--
 
     @Immutable
@@ -274,6 +293,8 @@ class ExtensionsScreenModel(
         val searchQuery: String? = null,
         // KMK -->
         val nsfwOnly: Boolean = false,
+        val showHidden: Boolean = false,
+        val hidden: Map<String, String> = emptyMap(),
         // KMK <--
     ) {
         val isEmpty = items.isEmpty()

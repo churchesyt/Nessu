@@ -135,6 +135,27 @@ FROM (
 JOIN chapters
 ON chapters.manga_id = M.manga_id;
 
+-- KMK -->
+getDeduplicatedLibraryChapterCandidates:
+SELECT member.merge_id, chapter.*
+FROM merged member
+JOIN mangas entry ON entry._id = member.merge_id
+JOIN chapters chapter ON chapter.manga_id = member.manga_id
+LEFT JOIN excluded_scanlators excluded ON excluded.manga_id = member.merge_id
+    AND excluded.scanlator = chapter.scanlator
+WHERE entry.favorite = 1 AND entry.source = :mergedSource
+AND excluded.scanlator IS NULL
+AND ((entry.chapter_flags & :bookmarkUnmask) = 0 OR chapter.bookmark = 0)
+AND ((entry.chapter_flags & :bookmarkMask) = 0 OR chapter.bookmark = 1)
+AND EXISTS (
+    SELECT 1 FROM merged settings
+    WHERE settings.merge_id = member.merge_id
+      AND settings.manga_source = :mergedSource
+      AND settings.chapter_sort_mode <> :noDeduplication
+)
+ORDER BY member.merge_id, chapter.manga_id, chapter.source_order;
+-- KMK <--
+
 removeChaptersWithIds:
 DELETE FROM chapters
 WHERE _id IN :chapterIds;

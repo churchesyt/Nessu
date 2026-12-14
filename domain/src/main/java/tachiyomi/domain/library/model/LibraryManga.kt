@@ -15,11 +15,14 @@ data class LibraryManga(
     val latestUpload: Long,
     val chapterFetchedAt: Long,
     val lastRead: Long,
+    // KMK -->
+    val deduplicatedUnreadCount: Long? = null,
+    // KMK <--
 ) {
     val id: Long = manga.id
 
     val unreadCount
-        get() = when {
+        get() = deduplicatedUnreadCount ?: when {
             // KMK -->
             chapterFlags and Manga.CHAPTER_SHOW_NOT_BOOKMARKED != 0L -> totalChapters - bookmarkCount - (readCount - bookmarkReadCount)
             chapterFlags and Manga.CHAPTER_SHOW_BOOKMARKED != 0L -> bookmarkCount - bookmarkReadCount

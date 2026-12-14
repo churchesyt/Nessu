@@ -70,8 +70,12 @@ internal class ExtensionApi {
         // SY <--
 
         val extensionsWithUpdate = mutableListOf<Extension.Installed>()
+        // KMK -->
+        val hidden = sourcePreferences.hiddenExtensionPackages.get()
+        // KMK <--
         for (installedExt in installedExtensions) {
             // KMK -->
+            if (installedExt.pkgName in hidden) continue
             // Match on package name and signing key: other stores can publish the same package name
             val availableExt = installedExt.findAvailable(extensions) ?: continue
             val hasUpdate = installedExt.isOutdatedComparedTo(availableExt)

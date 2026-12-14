@@ -125,3 +125,10 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** rebuild `currentDelegatedSources` from the delegated sources of each extension-list emission (replace its contents in one step, so `handleSourceLibrary` runs once), instead of only adding to it.
 - **Not fixed in komikku-app/komikku's chore/source-id-matching:** the problem predates that branch (class-name matching had it too), and the fix changes how the map is filled, beyond replacing class names with IDs.
 - **Upstream:** not fixed; SY master fills the map the same way.
+
+## New-chapter notifications can count duplicates from merged sources
+
+- **Where:** `MergedSource.fetchChaptersAndSync` and `LibraryUpdateJob`.
+- **What happens:** the updater combines the chapters inserted by each source and uses that list for its new-updates badge and notifications. If several sources add the same chapter in one update, it can be counted more than once even when the merged entry deduplicates its reading list.
+- **How to hit it:** update a merged entry with deduplication enabled when two of its sources both publish the same new chapter number.
+- **Fix:** determine which newly inserted chapter IDs survive the same deduplication used by the series screen before generating notification counts. Keep source-specific download handling independent.

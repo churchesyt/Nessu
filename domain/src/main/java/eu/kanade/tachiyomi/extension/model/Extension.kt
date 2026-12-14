@@ -63,6 +63,11 @@ sealed class Extension {
         val store: ExtensionStore,
     ) : Extension() {
 
+        // KMK -->
+        // Available rows may append a source ID to their package name for UI identity.
+        val packageName: String get() = pkgName.substringBefore('-')
+        // KMK <--
+
         data class Source(
             val id: Long,
             val lang: String,
