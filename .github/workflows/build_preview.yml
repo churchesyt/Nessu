@@ -246,11 +246,11 @@ jobs:
 
           for apk in app/build/outputs/apk/preview/*.apk; do
             case "$apk" in
-              *universal*) target="Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
-              *arm64-v8a*) target="Komikku-arm64-v8a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
-              *armeabi-v7a*) target="Komikku-armeabi-v7a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
-              *x86_64*) target="Komikku-x86_64-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
-              *x86*) target="Komikku-x86-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
+              *universal*) target="Nessu-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
+              *arm64-v8a*) target="Nessu-arm64-v8a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
+              *armeabi-v7a*) target="Nessu-armeabi-v7a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
+              *x86_64*) target="Nessu-x86_64-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
+              *x86*) target="Nessu-x86-${{ needs.prepare-build.outputs.TAG_NAME }}.apk" ;;
               *) continue ;;
             esac
 
@@ -261,7 +261,7 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ needs.prepare-build.outputs.TAG_NAME }}
-          name: Komikku Preview ${{ needs.prepare-build.outputs.TAG_NAME }} (${{ needs.prepare-build.outputs.VERSION_TAG }})
+          name: Nessu Preview ${{ needs.prepare-build.outputs.TAG_NAME }} (${{ needs.prepare-build.outputs.VERSION_TAG }})
           body: |
             [![GitHub downloads](https://img.shields.io/github/downloads/komikku-app/komikku/${{ needs.prepare-build.outputs.TAG_NAME }}/total?label=Downloaded&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/komikku-app/komikku/releases/${{ needs.prepare-build.outputs.TAG_NAME }})
             #### What's Changed
@@ -278,13 +278,13 @@ jobs:
             <!-->
             > [!TIP]
             >
-            > ### If you are unsure which version to download then go with `Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk`
+            > ### If you are unsure which version to download then go with `Nessu-${{ needs.prepare-build.outputs.TAG_NAME }}.apk`
           files: |
-            Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-            Komikku-arm64-v8a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-            Komikku-armeabi-v7a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-            Komikku-x86-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-            Komikku-x86_64-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
+            Nessu-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
+            Nessu-arm64-v8a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
+            Nessu-armeabi-v7a-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
+            Nessu-x86-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
+            Nessu-x86_64-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
           draft: true
           prerelease: true
           token: ${{ secrets.GITHUB_TOKEN }}
