@@ -33,6 +33,9 @@ class ExtensionApiTest {
     private val sourcePreferences = mockk<SourcePreferences> {
         every { disabledRepos } returns InMemoryPreference("disabled_repos", null, emptySet())
         every { enableSourceBlacklist } returns InMemoryPreference("blacklist", null, true)
+        // KMK -->
+        every { hiddenExtensionPackages } returns InMemoryPreference("hidden_extension_packages", null, emptySet())
+        // KMK <--
     }
     private val context = mockk<Context>()
 
