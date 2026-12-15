@@ -243,7 +243,7 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
             null
         }
         val request = AddTitleRequest(
-            title = manga.ogTitle,
+            title = manga.title,
             author = manga.author,
             circle = manga.artist,
             tags = tags,
