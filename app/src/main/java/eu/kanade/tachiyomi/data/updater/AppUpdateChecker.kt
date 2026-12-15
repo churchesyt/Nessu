@@ -15,7 +15,7 @@ import uy.kohesive.injekt.injectLazy
 
 class AppUpdateChecker(
     // KMK -->
-    private val peekIntoPreview: Boolean = true,
+    private val peekIntoPreview: Boolean = false,
     // KMK <--
 ) {
 
@@ -39,11 +39,11 @@ class AppUpdateChecker(
                     isPreview = isPreviewBuildType || peekIntoPreview,
                     commitCount = BuildConfig.COMMIT_COUNT.toInt(),
                     versionName = BuildConfig.VERSION_NAME,
-                    repository = getGithubRepo(peekIntoPreview),
+                    repository = GITHUB_REPO,
                     forceCheck = forceCheck,
                     // KMK -->
-                    // "What's coming" lists all upcoming changes, real updates go one version at a time
                     peek = peekIntoPreview,
+                    latestPreview = isPreviewBuildType || peekIntoPreview,
                     // KMK <--
                 ),
             )
@@ -89,7 +89,8 @@ class AppUpdateChecker(
                     isPreview = isPreviewBuildType || peekIntoPreview,
                     commitCount = BuildConfig.COMMIT_COUNT.toInt(),
                     versionName = BuildConfig.VERSION_NAME,
-                    repository = getGithubRepo(peekIntoPreview),
+                    repository = GITHUB_REPO,
+                    latestPreview = isPreviewBuildType || peekIntoPreview,
                 ),
             )
         }
@@ -97,14 +98,10 @@ class AppUpdateChecker(
     // KMK <--
 }
 
-val GITHUB_REPO: String by lazy { getGithubRepo() }
-
-fun getGithubRepo(peekIntoPreview: Boolean = false): String =
-    if (isPreviewBuildType || peekIntoPreview) {
-        "komikku-app/komikku-preview"
-    } else {
-        "komikku-app/komikku"
-    }
+// KMK -->
+const val GITHUB_REPO = "churchesyt/Nessu"
+const val NESSU_REPOSITORY_URL = "https://github.com/$GITHUB_REPO"
+// KMK <--
 
 val RELEASE_TAG: String by lazy { getReleaseTag() }
 

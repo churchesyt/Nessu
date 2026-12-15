@@ -1915,7 +1915,7 @@ class MangaScreenModel(
 
         // KMK -->
         data object ClearManga : Dialog
-        data class EditChapter(val chapter: Chapter) : Dialog
+        data class EditChapter(val chapter: Chapter, val originalEntryTitle: String?) : Dialog
         // KMK <--
 
         data object SettingsSheet : Dialog
@@ -1933,7 +1933,10 @@ class MangaScreenModel(
 
     // KMK -->
     fun showEditChapterDialog(chapter: Chapter) {
-        updateSuccessState { it.copy(dialog = Dialog.EditChapter(chapter)) }
+        screenModelScope.launchIO {
+            val title = getManga.await(chapter.mangaId)?.ogTitle?.takeIf { it.isNotBlank() }
+            updateSuccessState { it.copy(dialog = Dialog.EditChapter(chapter, title)) }
+        }
     }
 
     fun editChapter(chapterId: Long, name: String?, number: Double?) {

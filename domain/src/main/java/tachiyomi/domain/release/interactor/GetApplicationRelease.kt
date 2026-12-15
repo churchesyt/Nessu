@@ -24,7 +24,7 @@ class GetApplicationRelease(
         val currentVersion = arguments.currentVersion()
             ?: throw IllegalStateException("Can't parse the installed version name: ${arguments.versionName}")
         val newerReleases = service.releaseNotes(arguments)
-            .filter { !it.preRelease }
+            .filter { arguments.isEligible(it) }
             .mapNotNull { release ->
                 parseReleaseVersion(arguments.isPreview, release.version)
                     ?.takeIf { compareReleaseVersions(it, currentVersion) > 0 }
@@ -36,7 +36,12 @@ class GetApplicationRelease(
             return Result.NewUpdate(newerReleases.sortedByVersionDescending().getLatest()!!)
         }
 
-        val next = newerReleases.minWith { a, b -> compareReleaseVersions(a.second, b.second) }.first
+        val versionOrder = Comparator<Pair<Release, List<Int>>> { a, b -> compareReleaseVersions(a.second, b.second) }
+        val next = if (arguments.latestPreview) {
+            newerReleases.maxWith(versionOrder).first
+        } else {
+            newerReleases.minWith(versionOrder).first
+        }
         return Result.NewUpdate(listOf(next).getLatest()!!)
         // KMK <--
     }
@@ -48,7 +53,7 @@ class GetApplicationRelease(
     suspend fun awaitReleaseNotes(arguments: Arguments): Result {
         val currentVersion = arguments.currentVersion()
         val latest = service.releaseNotes(arguments)
-            .filter { !it.preRelease }
+            .filter { arguments.isEligible(it) }
             .map { release -> release to parseReleaseVersion(arguments.isPreview, release.version) }
             .filter { (_, version) ->
                 // Keep every release if the installed version can't be parsed
@@ -75,6 +80,13 @@ class GetApplicationRelease(
             parseReleaseVersion(isPreview = false, versionTag = versionName)
         }
     }
+
+    private fun Arguments.isEligible(release: Release): Boolean =
+        !release.draft && if (latestPreview) {
+            release.version.matches(Regex("r[0-9]+"))
+        } else {
+            !release.preRelease
+        }
     // KMK <--
 
     data class Arguments(
@@ -95,6 +107,7 @@ class GetApplicationRelease(
          * instead of the next one
          */
         val peek: Boolean = false,
+        val latestPreview: Boolean = false,
         // KMK <--
     )
 

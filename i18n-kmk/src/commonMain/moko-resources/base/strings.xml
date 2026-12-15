@@ -266,4 +266,6 @@
     <string name="ext_batch_show">Show in bulk</string>
     <string name="ext_batch_hide_count">Hide selected (%1$d)</string>
     <string name="ext_batch_show_count">Show selected (%1$d)</string>
+    <string name="nessu_report_issue">Report an issue</string>
+    <string name="nessu_chapter_use_entry_title">Use original entry title</string>
 </resources>

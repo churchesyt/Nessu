@@ -3,7 +3,11 @@ package eu.kanade.presentation.manga.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,7 +25,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 // KMK -->
 @Composable
-fun EditChapterDialog(chapter: Chapter, onDismiss: () -> Unit, onSave: (String?, Double?) -> Unit) {
+fun EditChapterDialog(chapter: Chapter, originalEntryTitle: String?, onDismiss: () -> Unit, onSave: (String?, Double?) -> Unit) {
     var name by rememberSaveable(chapter.id) { mutableStateOf(chapter.customName.orEmpty()) }
     var number by rememberSaveable(chapter.id) { mutableStateOf(chapter.customNumber?.toString().orEmpty()) }
     val parsedNumber = number.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
@@ -36,6 +40,16 @@ fun EditChapterDialog(chapter: Chapter, onDismiss: () -> Unit, onSave: (String?,
                     onValueChange = { name = it },
                     label = { Text(stringResource(KMR.strings.nessu_chapter_name)) },
                     placeholder = { Text(chapter.name) },
+                    trailingIcon = originalEntryTitle?.let { title ->
+                        {
+                            IconButton(onClick = { name = title }) {
+                                Icon(
+                                    Icons.Outlined.ContentCopy,
+                                    contentDescription = stringResource(KMR.strings.nessu_chapter_use_entry_title),
+                                )
+                            }
+                        }
+                    },
                     singleLine = true,
                 )
                 OutlinedTextField(

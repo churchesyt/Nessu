@@ -116,6 +116,29 @@ class GetApplicationReleaseTest {
         preRelease = preRelease,
     )
 
+    @Test
+    fun `Nessu installs the newest published preview rather than the next tag`() = runTest {
+        coEvery { releaseService.releaseNotes(any()) } returns listOf(
+            release("r1100", preRelease = true),
+            release("r1300", preRelease = true).copy(draft = true),
+            release("v9999"),
+            release("r1200", preRelease = true),
+        )
+
+        val result = getApplicationRelease.await(
+            GetApplicationRelease.Arguments(
+                isFoss = false,
+                isPreview = true,
+                commitCount = 1000,
+                versionName = "",
+                repository = "churchesyt/Nessu",
+                latestPreview = true,
+            ),
+        )
+
+        result.shouldBeInstanceOf<GetApplicationRelease.Result.NewUpdate>().release.version shouldBe "r1200"
+    }
+
     private fun stableArguments(
         versionName: String,
         commitCount: Int = 0,

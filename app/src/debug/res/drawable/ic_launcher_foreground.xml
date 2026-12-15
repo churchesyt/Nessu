@@ -5,7 +5,7 @@
     android:viewportHeight="108">
     <!-- KMK -->
     <path android:fillColor="#A7EDEA" android:pathData="M26,31 L27,35 L31,36 L27,37 L26,41 L25,37 L21,36 L25,35 Z M82,75 L83,78 L86,79 L83,80 L82,83 L81,80 L78,79 L81,78 Z" />
-    <group android:scaleX="0.86" android:scaleY="0.86" android:pivotX="54" android:pivotY="54" android:translateY="2">
+    <group android:scaleX="0.86" android:scaleY="0.86" android:pivotX="54" android:pivotY="54" android:translateX="-0.5" android:translateY="-1">
         <group android:translateY="2">
             <path android:fillColor="#101424" android:pathData="M31,36 C33,35 39,37 42,40 L39,44 C36,41 33,40 30,39 Z M25,46 L49,45 L52,48 C48,54 44,58 40,60 L40,72 L35,73 L35,63 C31,65 27,67 23,68 L21,64 C32,60 40,55 45,50 L25,51 Z M44,57 C48,59 52,62 55,65 L51,69 C48,65 45,63 42,61 Z M57,44 L79,43 L82,46 C80,51 77,56 74,60 C79,63 83,67 87,71 L83,75 C79,70 75,66 71,64 C67,68 62,72 56,75 L53,71 C64,65 72,57 76,48 L57,49 Z" />
         </group>

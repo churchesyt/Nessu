@@ -528,6 +528,7 @@ class MangaScreen(
             // KMK -->
             is MangaScreenModel.Dialog.EditChapter -> EditChapterDialog(
                 chapter = dialog.chapter,
+                originalEntryTitle = dialog.originalEntryTitle,
                 onDismiss = onDismissRequest,
                 onSave = { name, number -> screenModel.editChapter(dialog.chapter.id, name, number) },
             )
