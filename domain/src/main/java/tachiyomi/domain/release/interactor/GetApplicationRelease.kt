@@ -23,8 +23,9 @@ class GetApplicationRelease(
         // Thrown so the callers' error handling reports it, instead of never finding an update
         val currentVersion = arguments.currentVersion()
             ?: throw IllegalStateException("Can't parse the installed version name: ${arguments.versionName}")
-        val newerReleases = service.releaseNotes(arguments)
-            .filter { arguments.isEligible(it) }
+        val eligibleReleases = service.releaseNotes(arguments).filter { arguments.isEligible(it) }
+        if (arguments.latestPreview && eligibleReleases.isEmpty()) return Result.NoPublishedPreview
+        val newerReleases = eligibleReleases
             .mapNotNull { release ->
                 parseReleaseVersion(arguments.isPreview, release.version)
                     ?.takeIf { compareReleaseVersions(it, currentVersion) > 0 }
@@ -114,6 +115,9 @@ class GetApplicationRelease(
     sealed interface Result {
         data class NewUpdate(val release: Release) : Result
         data object NoNewUpdate : Result
+        // KMK -->
+        data object NoPublishedPreview : Result
+        // KMK <--
         data object OsTooOld : Result
     }
 }

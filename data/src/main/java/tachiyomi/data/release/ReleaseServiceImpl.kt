@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
 import kotlinx.serialization.json.Json
+import okhttp3.CacheControl
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.domain.release.model.Release
 import tachiyomi.domain.release.service.ReleaseService
@@ -37,9 +38,11 @@ class ReleaseServiceImpl(
 
     // KMK -->
     override suspend fun releaseNotes(arguments: GetApplicationRelease.Arguments): List<Release> {
+        val url = "https://api.github.com/repos/${arguments.repository}/releases"
+        val request = if (arguments.forceCheck) GET(url, cache = CacheControl.FORCE_NETWORK) else GET(url)
         return with(json) {
             networkService.client
-                .newCall(GET("https://api.github.com/repos/${arguments.repository}/releases"))
+                .newCall(request)
                 .awaitSuccess()
                 .parseAs<List<GithubRelease>>()
                 .mapNotNull { release ->

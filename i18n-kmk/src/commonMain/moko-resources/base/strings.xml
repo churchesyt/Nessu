@@ -268,4 +268,5 @@
     <string name="ext_batch_show_count">Show selected (%1$d)</string>
     <string name="nessu_report_issue">Report an issue</string>
     <string name="nessu_chapter_use_entry_title">Use original entry title</string>
+    <string name="nessu_no_published_preview">No published Nessu Preview with a compatible APK is available on GitHub yet.</string>
 </resources>

@@ -139,6 +139,26 @@ class GetApplicationReleaseTest {
         result.shouldBeInstanceOf<GetApplicationRelease.Result.NewUpdate>().release.version shouldBe "r1200"
     }
 
+    @Test
+    fun `a draft alone does not count as a published Nessu preview`() = runTest {
+        coEvery { releaseService.releaseNotes(any()) } returns listOf(
+            release("r1200", preRelease = true).copy(draft = true),
+        )
+
+        val result = getApplicationRelease.await(
+            GetApplicationRelease.Arguments(
+                isFoss = false,
+                isPreview = true,
+                commitCount = 1000,
+                versionName = "",
+                repository = "churchesyt/Nessu",
+                latestPreview = true,
+            ),
+        )
+
+        result shouldBe GetApplicationRelease.Result.NoPublishedPreview
+    }
+
     private fun stableArguments(
         versionName: String,
         commitCount: Int = 0,

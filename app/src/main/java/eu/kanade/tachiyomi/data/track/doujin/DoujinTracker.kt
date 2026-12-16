@@ -8,10 +8,13 @@ import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableTracker
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -40,6 +43,9 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
     }
 
     private val api by lazy { DoujinTrackerApi(client) }
+    // KMK -->
+    private val sessionRefreshMutex = Mutex()
+    // KMK <--
     private val getManga: GetManga by injectLazy()
     // KMK -->
     private val getChaptersByMangaId: GetChaptersByMangaId by injectLazy()
@@ -162,7 +168,9 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
 
     override suspend fun delete(track: DomainTrack) {
         val titleId = track.remoteUrl.titleIdFromUrl() ?: return
-        withAuthorizedToken { token -> api.deleteTitle(token, titleId) }
+        // KMK -->
+        withAuthorizedToken(retryTransient = false) { token -> api.deleteTitle(token, titleId) }
+        // KMK <--
     }
 
     override suspend fun getMangaMetadata(track: DomainTrack): TrackMangaMetadata {
@@ -254,7 +262,7 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
             totalChapters = totalChapters,
             sourceId = manga.url,
         )
-        val created = withAuthorizedToken(retryOnTimeout = false) { token -> api.addTitle(token, request) }
+        val created = withAuthorizedToken(retryTransient = false) { token -> api.addTitle(token, request) }
         track.title = request.title
         track.status = status
         track.total_chapters = totalChapters?.toLong() ?: 0L
@@ -264,40 +272,55 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
     }
 
     private suspend fun <T> withAuthorizedToken(
-        retryOnTimeout: Boolean = true,
+        retryTransient: Boolean = true,
         block: suspend (token: String) -> T,
     ): T {
         val session = getSession()
         val request: suspend (String) -> T = { token ->
-            if (retryOnTimeout) withTimeoutRetry { block(token) } else block(token)
+            if (retryTransient) withTransientRetry { block(token) } else block(token)
         }
 
         return try {
             request(session.accessToken)
-        } catch (error: Throwable) {
-            if (!error.isUnauthorized()) throw error
+        } catch (error: HttpException) {
+            if (error.code != 401) throw error
 
-            val refreshToken = session.refreshToken ?: throw error
-            val refreshed = api.refreshSession(refreshToken)
-            saveSession(
-                userId = if (refreshed.userId.isNotBlank()) refreshed.userId else getUsername(),
-                accessToken = refreshed.token,
-                refreshToken = refreshed.refreshToken ?: refreshToken,
-            )
-            request(refreshed.token)
+            val accessToken = sessionRefreshMutex.withLock {
+                val current = getSession()
+                if (current.accessToken.isBlank()) throw error
+                if (current != session) return@withLock current.accessToken
+                val refreshToken = current.refreshToken ?: throw error
+                val refreshed = api.refreshSession(refreshToken)
+                if (getSession() != current) throw error
+                saveSession(
+                    userId = if (refreshed.userId.isNotBlank()) refreshed.userId else getUsername(),
+                    accessToken = refreshed.token,
+                    refreshToken = refreshed.refreshToken ?: refreshToken,
+                )
+                refreshed.token
+            }
+            request(accessToken)
         }
     }
     // KMK <--
 
-    private suspend fun <T> withTimeoutRetry(block: suspend () -> T): T {
-        return try {
-            block()
-        } catch (error: Throwable) {
-            if (!error.isTimeoutLike()) throw error
-            delay(1200)
-            block()
+    // KMK -->
+    private suspend fun <T> withTransientRetry(block: suspend () -> T): T {
+        repeat(2) { attempt ->
+            try {
+                return block()
+            } catch (error: Exception) {
+                if (error !is SocketTimeoutException &&
+                    (error !is HttpException || error.code !in setOf(500, 502, 503, 504))
+                ) {
+                    throw error
+                }
+                delay(1_200L * (attempt + 1))
+            }
         }
+        return block()
     }
+    // KMK <--
 
     private fun getSession(): StoredSession {
         val raw = getPassword()
@@ -311,17 +334,6 @@ class DoujinTracker(id: Long) : BaseTracker(id, "Doujin Tracker"), DeletableTrac
     private fun saveSession(userId: String, accessToken: String, refreshToken: String?) {
         val payload = json.encodeToString(StoredSession(accessToken, refreshToken))
         saveCredentials(userId, payload)
-    }
-
-    private fun Throwable.isUnauthorized(): Boolean {
-        val text = message?.lowercase().orEmpty()
-        return text.contains("401") || text.contains("unauthorized") || text.contains("invalid token")
-    }
-
-    private fun Throwable.isTimeoutLike(): Boolean {
-        if (this is SocketTimeoutException) return true
-        val text = message?.lowercase().orEmpty()
-        return text.contains("timeout") || text.contains("timed out")
     }
 }
 

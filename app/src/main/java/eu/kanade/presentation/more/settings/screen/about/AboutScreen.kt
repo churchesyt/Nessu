@@ -280,6 +280,11 @@ class AboutScreen : Screen() {
                     is GetApplicationRelease.Result.NoNewUpdate -> {
                         context.toast(MR.strings.update_check_no_new_updates)
                     }
+                    // KMK -->
+                    is GetApplicationRelease.Result.NoPublishedPreview -> {
+                        context.toast(KMR.strings.nessu_no_published_preview)
+                    }
+                    // KMK <--
                     is GetApplicationRelease.Result.OsTooOld -> {
                         context.toast(MR.strings.update_check_eol)
                     }
