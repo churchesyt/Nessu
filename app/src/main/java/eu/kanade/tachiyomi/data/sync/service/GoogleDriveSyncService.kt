@@ -236,6 +236,7 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
         try {
             // Search for the existing file by name in the appData folder
             // KMK -->
+            // Drive can store a different MIME type. Match the name and ignore files in the trash.
             val query = "trashed = false and name = '$remoteFileName'"
             val fileList = drive.files()
                 .list()
