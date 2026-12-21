@@ -162,7 +162,7 @@ class DomainModule : InjektModule {
         addFactory { GetTracks(get()) }
         addFactory { InsertTrack(get()) }
         // KMK -->
-        addFactory { SyncChapterProgressWithTrack(get(), get(), get(), get(), get()) }
+        addFactory { SyncChapterProgressWithTrack(get(), get(), get(), get(), get(), get()) }
         // KMK <--
 
         addSingletonFactory<ChapterRepository> { ChapterRepositoryImpl(get()) }

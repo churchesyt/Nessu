@@ -33,7 +33,7 @@ class PausedTrackProgressTest {
         val remoteTrack = mockk<Track> {
             every { lastChapterRead } returns 6.0
         }
-        val sync = SyncChapterProgressWithTrack(mockk(), mockk(), getChapters, getManga, trackPreferences)
+        val sync = SyncChapterProgressWithTrack(mockk(), mockk(), getChapters, getManga, trackPreferences, mockk())
 
         assertNull(sync.sync(42L, remoteTrack, mockk()))
         coVerify(exactly = 0) { getChapters.await(42L) }

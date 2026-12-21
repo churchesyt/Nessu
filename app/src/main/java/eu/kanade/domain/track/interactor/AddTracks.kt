@@ -9,14 +9,15 @@ import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.system.toast
+import exh.source.MERGED_SOURCE_ID
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.history.interactor.GetHistory
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.interactor.InsertTrack
 import tachiyomi.i18n.kmk.KMR
@@ -26,14 +27,20 @@ import uy.kohesive.injekt.api.get
 class AddTracks(
     private val insertTrack: InsertTrack,
     private val syncChapterProgressWithTrack: SyncChapterProgressWithTrack,
-    private val getChaptersByMangaId: GetChaptersByMangaId,
+    // KMK -->
+    private val getManga: GetManga,
+    // KMK <--
     private val trackerManager: TrackerManager,
 ) {
 
     // TODO: update all trackers based on common data
     suspend fun bind(tracker: Tracker, item: Track, mangaId: Long) = withNonCancellableContext {
         withIOContext {
-            val allChapters = getChaptersByMangaId.await(mangaId)
+            // KMK -->
+            val manga = getManga.await(mangaId) ?: return@withIOContext
+            val merged = manga.source == MERGED_SOURCE_ID
+            val allChapters = syncChapterProgressWithTrack.getTrackingChapters(manga)
+            // KMK <--
             val hasReadChapters = allChapters.any { it.read }
             tracker.bind(item, hasReadChapters)
 
@@ -45,10 +52,11 @@ class AddTracks(
             // Update chapter progress if newer chapters marked read locally
             if (hasReadChapters) {
                 val latestLocalReadChapterNumber = allChapters
-                    .sortedBy { it.chapterNumber }
+                    // KMK -->
+                    .sortedBy { if (merged) it.readingNumber else it.chapterNumber }
                     .takeWhile { it.read }
-                    .lastOrNull()
-                    ?.chapterNumber ?: -1.0
+                    .maxOfOrNull { it.trackingNumber(merged) } ?: -1.0
+                // KMK <--
 
                 if (latestLocalReadChapterNumber > track.lastChapterRead) {
                     /* KMK -->

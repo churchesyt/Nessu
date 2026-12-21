@@ -41,6 +41,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.interactor.RefreshTracks
 import eu.kanade.domain.track.interactor.TrackChapter
+import eu.kanade.domain.track.interactor.trackingNumber
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.domain.track.service.TrackPreferences
@@ -1397,7 +1398,10 @@ class MangaScreenModel(
             refreshTrackers()
 
             val tracks = getTracks.await(mangaId)
-            val maxChapterNumber = chapters.maxOf { it.chapterNumber }
+            // KMK -->
+            val merged = successState?.manga?.source == MERGED_SOURCE_ID
+            val maxChapterNumber = chapters.maxOf { it.trackingNumber(merged) }
+            // KMK <--
             val shouldPromptTrackingUpdate = tracks.any { track -> maxChapterNumber > track.lastChapterRead }
 
             if (!shouldPromptTrackingUpdate) return@launchIO

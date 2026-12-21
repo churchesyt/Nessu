@@ -16,6 +16,7 @@ import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.track.interactor.TrackChapter
+import eu.kanade.domain.track.interactor.trackingNumber
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
@@ -1445,7 +1446,10 @@ class ReaderViewModel @JvmOverloads constructor(
         val context = Injekt.get<Application>()
 
         viewModelScope.launchNonCancellable {
-            trackChapter.await(context, manga.id, readerChapter.chapter.chapter_number.toDouble())
+            // KMK -->
+            val chapter = readerChapter.chapter.toDomainChapter() ?: return@launchNonCancellable
+            trackChapter.await(context, manga.id, chapter.trackingNumber(manga.source == MERGED_SOURCE_ID))
+            // KMK <--
         }
     }
 

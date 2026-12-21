@@ -49,6 +49,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.interactor.RefreshTracks
 import eu.kanade.domain.track.interactor.TrackChapter
+import eu.kanade.domain.track.interactor.trackingNumber
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -320,8 +321,9 @@ data class TrackInfoDialogHomeScreen(
                     Injekt.get<GetChaptersByMangaId>().await(mangaId)
                 }
                 val lastChapterRead = chapters
-                    .filter { it.read && it.isRecognizedNumber }
-                    .maxOfOrNull { it.chapterNumber.toDouble() } ?: return@launchNonCancellable
+                    .filter { it.read }
+                    .maxOfOrNull { it.trackingNumber(sourceId == MERGED_SOURCE_ID) }
+                    ?.takeIf { it >= 0 } ?: return@launchNonCancellable
 
                 Injekt.get<TrackChapter>().await(Injekt.get<Application>(), mangaId, lastChapterRead)
                 refreshTrackers(enhancedTrackersOnly = !trackPreferences.autoSyncProgressFromTrackers.get())
