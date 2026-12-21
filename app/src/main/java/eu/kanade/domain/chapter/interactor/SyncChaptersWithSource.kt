@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.online.HttpSource
 import exh.source.isEhBasedManga
+import kotlinx.serialization.json.JsonObject
 import tachiyomi.data.chapter.ChapterSanitizer
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
@@ -116,7 +117,7 @@ class SyncChaptersWithSource(
                 newChapters.add(toAddChapter)
             } else {
                 // KMK -->
-                chapter = chapter.copy(memo = chapter.withCustomMetadata(dbChapter.customName, dbChapter.customNumber))
+                chapter = chapter.copy(memo = JsonObject(dbChapter.memo + chapter.memo))
                 // KMK <--
                 if (shouldUpdateDbChapter.await(dbChapter, chapter)) {
                     val shouldRenameChapter = downloadProvider.isChapterDirNameChanged(dbChapter, chapter) &&

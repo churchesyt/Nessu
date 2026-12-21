@@ -268,7 +268,7 @@ class ReaderViewModel @JvmOverloads constructor(
     private val chapterList by lazy {
         val manga = manga!!
         // SY -->
-        val (chapters, mangaMap) = runBlocking {
+        val (visibleChapters, mangaMap) = runBlocking {
             if (manga.source == MERGED_SOURCE_ID) {
                 getMergedChaptersByMangaId.await(manga.id, applyFilter = true) to
                     state.value.mergedManga
@@ -288,8 +288,12 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         // SY <--
 
-        val selectedChapter = chapters.find { it.id == chapterId }
+        // KMK -->
+        val selectedChapter = visibleChapters.find { it.id == chapterId }
+            ?: unfilteredChapterList.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
+        val chapters = if (visibleChapters.any { it.id == chapterId }) visibleChapters else visibleChapters + selectedChapter
+        // KMK <--
 
         val chaptersForReader = when {
             (readerPreferences.skipRead.get() || readerPreferences.skipFiltered.get()) -> {

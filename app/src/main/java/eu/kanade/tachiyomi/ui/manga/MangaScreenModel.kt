@@ -318,7 +318,9 @@ class MangaScreenModel(
                     if (manga.source == MERGED_SOURCE_ID) {
                         manga to mergedChapters
                     } else {
-                        manga to chapters
+                        // KMK -->
+                        manga to chapters.filterNot { it.visibilityOverride() == false }
+                        // KMK <--
                     }
                 }
                 .onEach { (manga, chapters) ->
@@ -466,7 +468,13 @@ class MangaScreenModel(
                     manga = manga,
                     source = source,
                     isFromSource = isFromSource,
-                    chapters = chapters,
+                    // KMK -->
+                    chapters = if (manga.source == MERGED_SOURCE_ID) {
+                        chapters
+                    } else {
+                        chapters.filterNot { it.chapter.visibilityOverride() == false }
+                    },
+                    // KMK <--
                     // SY -->
                     availableScanlators = if (manga.source == MERGED_SOURCE_ID) {
                         getAvailableScanlators.awaitMerge(mangaId)
@@ -1916,6 +1924,11 @@ class MangaScreenModel(
         // KMK -->
         data object ClearManga : Dialog
         data class EditChapter(val chapter: Chapter, val originalEntryTitle: String?) : Dialog
+        data class ChapterVisibility(
+            val chapters: List<Chapter>,
+            val entryTitles: Map<Long, String>,
+            val visibleIds: Set<Long>,
+        ) : Dialog
         // KMK <--
 
         data object SettingsSheet : Dialog
@@ -1939,14 +1952,71 @@ class MangaScreenModel(
         }
     }
 
-    fun editChapter(chapterId: Long, name: String?, number: Double?) {
+    fun editChapter(chapterId: Long, name: String?, number: Double?, numberEnd: Double?) {
         dismissDialog()
         toggleAllSelection(false)
         screenModelScope.launchIO {
             val chapter = Injekt.get<tachiyomi.domain.chapter.interactor.GetChapter>().await(chapterId) ?: return@launchIO
-            updateChapter.await(ChapterUpdate(id = chapterId, memo = chapter.withCustomMetadata(name, number)))
+            updateChapter.await(ChapterUpdate(id = chapterId, memo = chapter.withCustomMetadata(name, number, numberEnd)))
         }
     }
+
+    fun showChapterVisibilityDialog() {
+        val manga = successState?.manga ?: return
+        screenModelScope.launchIO {
+            val merged = manga.source == MERGED_SOURCE_ID
+            val chapters = getVisibilityChapters(manga)
+            val visible = if (merged) {
+                getMergedChaptersByMangaId.await(manga.id)
+            } else {
+                chapters.filterNot { it.visibilityOverride() == false }
+            }
+            val titles = if (merged) {
+                chapters.map { it.mangaId }.distinct().associateWith { id ->
+                    getManga.await(id)?.let { entry ->
+                        "${entry.ogTitle} · ${sourceManager.getOrStub(entry.source).name}"
+                    }.orEmpty()
+                }
+            } else {
+                emptyMap()
+            }
+            updateSuccessState {
+                it.copy(
+                    dialog = Dialog.ChapterVisibility(
+                        chapters = chapters.sortedWith(compareBy<Chapter> { it.readingNumber }.thenBy { titles[it.mangaId] }),
+                        entryTitles = titles,
+                        visibleIds = visible.mapTo(HashSet()) { it.id },
+                    ),
+                )
+            }
+        }
+    }
+
+    fun saveChapterVisibility(dialog: Dialog.ChapterVisibility, visibleIds: Set<Long>) {
+        val manga = successState?.manga ?: return
+        dismissDialog()
+        if (visibleIds == dialog.visibleIds) return
+        toggleAllSelection(false)
+        screenModelScope.launchIO {
+            val mergeUrl = manga.url.takeIf { manga.source == MERGED_SOURCE_ID }
+            val editedIds = dialog.chapters.mapTo(HashSet()) { it.id }
+            val updates = getVisibilityChapters(manga).mapNotNull { chapter ->
+                if (chapter.id !in editedIds) return@mapNotNull null
+                val visible = chapter.id in visibleIds
+                if (mergeUrl == null && visible == (chapter.id in dialog.visibleIds)) return@mapNotNull null
+                if (chapter.visibilityOverride(mergeUrl) == visible) return@mapNotNull null
+                ChapterUpdate(id = chapter.id, memo = chapter.withVisibility(visible, mergeUrl))
+            }
+            updateChapter.awaitAll(updates)
+        }
+    }
+
+    private suspend fun getVisibilityChapters(manga: Manga): List<Chapter> =
+        if (manga.source == MERGED_SOURCE_ID) {
+            getMergedChaptersByMangaId.await(manga.id, dedupe = false)
+        } else {
+            getMangaAndChapters.awaitChapters(manga.id)
+        }.distinctBy { it.id }
     // KMK <--
 
     fun showSettingsDialog() {
@@ -2086,7 +2156,7 @@ class MangaScreenModel(
                     if (higherChapter == null) return@insertSeparators null
 
                     if (lowerChapter == null) {
-                        floor(higherChapter.chapter.chapterNumber)
+                        floor(higherChapter.chapter.readingNumber)
                             .toInt()
                             .minus(1)
                             .coerceAtLeast(0)

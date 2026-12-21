@@ -73,25 +73,42 @@ fun deduplicateMergedChapters(
     mangaReferences: List<MergedMangaReference>,
     chapterList: List<Chapter>,
 ): List<Chapter> {
-    return when (mangaReferences.firstOrNull { it.mangaSourceId == MERGED_SOURCE_ID }?.chapterSortMode) {
-        MergedMangaReference.CHAPTER_SORT_NONE -> chapterList
-        MergedMangaReference.CHAPTER_SORT_PRIORITY -> dedupeByPriority(mangaReferences, chapterList)
+    val merge = mangaReferences.firstOrNull { it.mangaSourceId == MERGED_SOURCE_ID }
+        ?: return chapterList
+    val visible = chapterList.filter { it.visibilityOverride(merge.mergeUrl) != false }
+    val included = visible.filter { it.visibilityOverride(merge.mergeUrl) == true }
+    val candidates = if (included.isEmpty()) {
+        visible
+    } else {
+        val includedIds = included.mapTo(HashSet()) { it.id }
+        val includedNumbers = included.filter { it.readingNumber >= 0 }
+            .groupBy { it.readingNumber to it.readingNumberEnd }
+        visible.filterNot { chapter ->
+            chapter.id in includedIds ||
+                includedNumbers[chapter.readingNumber to chapter.readingNumberEnd].orEmpty().any { it.mangaId != chapter.mangaId }
+        }
+    }
+    val deduplicated = when (merge.chapterSortMode) {
+        MergedMangaReference.CHAPTER_SORT_NONE -> visible
+        MergedMangaReference.CHAPTER_SORT_PRIORITY -> dedupeByPriority(mangaReferences, candidates)
         MergedMangaReference.CHAPTER_SORT_MOST_CHAPTERS -> {
-            findSourceWithMostChapters(chapterList)?.let { mangaId ->
-                // KMK -->
-                chapterList.filter { it.mangaId == mangaId || it.customNumber != null }
-                // KMK <--
-            } ?: chapterList
+            findSourceWithMostChapters(visible)?.let { mangaId ->
+                candidates.filter { it.mangaId == mangaId || it.customNumber != null }
+            } ?: candidates
         }
         MergedMangaReference.CHAPTER_SORT_HIGHEST_CHAPTER_NUMBER -> {
-            findSourceWithHighestChapterNumber(chapterList)?.let { mangaId ->
-                // KMK -->
-                chapterList.filter { it.mangaId == mangaId || it.customNumber != null }
-                // KMK <--
-            } ?: chapterList
+            findSourceWithHighestChapterNumber(visible)?.let { mangaId ->
+                candidates.filter { it.mangaId == mangaId || it.customNumber != null }
+            } ?: candidates
         }
-        else -> chapterList
+        else -> visible
     }
+    if (included.isEmpty()) return deduplicated
+
+    val chosen = if (merge.chapterSortMode == MergedMangaReference.CHAPTER_SORT_NONE) visible else deduplicated + included
+    return chosen.distinctBy { it.id }
+        .sortedByDescending { it.readingNumber }
+        .mapIndexed { index, chapter -> chapter.copy(sourceOrder = index.toLong()) }
 }
 
 private fun findSourceWithMostChapters(chapterList: List<Chapter>): Long? {
@@ -123,6 +140,7 @@ private fun dedupeByPriority(
                     existingChapterIndex = sortedChapterList.indexOfFirst {
                         // check if the chapter is not already there
                         it.readingNumber == chapter.readingNumber &&
+                            it.readingNumberEnd == chapter.readingNumberEnd &&
                             // KMK <--
                             // allow multiple chapters of the same number from the same source
                             it.mangaId != chapter.mangaId

@@ -1348,7 +1348,10 @@ private fun LazyListScope.sharedChapterItems(
                     title = if (manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER) {
                         stringResource(
                             MR.strings.display_mode_chapter,
-                            formatChapterNumber(item.chapter.readingNumber),
+                            // KMK -->
+                            listOfNotNull(item.chapter.readingNumber, item.chapter.customNumberEnd)
+                                .joinToString("–") { formatChapterNumber(it) },
+                            // KMK <--
                         )
                     } else {
                         item.chapter.displayName

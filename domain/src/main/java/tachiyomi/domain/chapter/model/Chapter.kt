@@ -2,6 +2,7 @@ package tachiyomi.domain.chapter.model
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import mihon.core.common.extensions.EMPTY
 
@@ -27,17 +28,45 @@ data class Chapter(
         get() = (memo["nessuChapterName"] as? JsonPrimitive)?.content
     val customNumber: Double?
         get() = (memo["nessuChapterNumber"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it >= 0 }
+    val customNumberEnd: Double?
+        get() = (memo["nessuChapterNumberEnd"] as? JsonPrimitive)?.doubleOrNull
+            ?.takeIf { end -> end.isFinite() && customNumber?.let { end > it } == true }
     val displayName: String
         get() = customName ?: name
     val readingNumber: Double
         get() = customNumber ?: chapterNumber
+    val readingNumberEnd: Double
+        get() = customNumberEnd ?: readingNumber
 
-    fun withCustomMetadata(name: String?, number: Double?): JsonObject = JsonObject(
+    fun visibilityOverride(mergeUrl: String? = null): Boolean? {
+        val value = if (mergeUrl == null) {
+            memo["nessuChapterVisible"]
+        } else {
+            (memo["nessuMergedChapterVisibility"] as? JsonObject)?.get(mergeUrl)
+        }
+        return (value as? JsonPrimitive)?.booleanOrNull
+    }
+
+    fun withVisibility(visible: Boolean, mergeUrl: String?): JsonObject = JsonObject(
+        memo.toMutableMap().apply {
+            if (mergeUrl == null) {
+                put("nessuChapterVisible", JsonPrimitive(visible))
+            } else {
+                val overrides = (get("nessuMergedChapterVisibility") as? JsonObject).orEmpty().toMutableMap()
+                overrides[mergeUrl] = JsonPrimitive(visible)
+                put("nessuMergedChapterVisibility", JsonObject(overrides))
+            }
+        },
+    )
+
+    fun withCustomMetadata(name: String?, number: Double?, numberEnd: Double?): JsonObject = JsonObject(
         memo.toMutableMap().apply {
             remove("nessuChapterName")
             remove("nessuChapterNumber")
+            remove("nessuChapterNumberEnd")
             name?.let { put("nessuChapterName", JsonPrimitive(it)) }
             number?.let { put("nessuChapterNumber", JsonPrimitive(it)) }
+            numberEnd?.let { put("nessuChapterNumberEnd", JsonPrimitive(it)) }
         },
     )
     // KMK <--

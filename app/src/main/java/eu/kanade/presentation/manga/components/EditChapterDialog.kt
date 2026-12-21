@@ -25,11 +25,26 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 // KMK -->
 @Composable
-fun EditChapterDialog(chapter: Chapter, originalEntryTitle: String?, onDismiss: () -> Unit, onSave: (String?, Double?) -> Unit) {
+fun EditChapterDialog(
+    chapter: Chapter,
+    originalEntryTitle: String?,
+    allowRange: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String?, Double?, Double?) -> Unit,
+) {
     var name by rememberSaveable(chapter.id) { mutableStateOf(chapter.customName.orEmpty()) }
-    var number by rememberSaveable(chapter.id) { mutableStateOf(chapter.customNumber?.toString().orEmpty()) }
-    val parsedNumber = number.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
-    val invalidNumber = number.isNotBlank() && parsedNumber == null
+    var number by rememberSaveable(chapter.id) {
+        mutableStateOf(
+            listOfNotNull(chapter.customNumber, chapter.customNumberEnd).joinToString("-"),
+        )
+    }
+    val parts = number.trim().replace(',', '.').replace('–', '-').split('-', limit = 2)
+    val parsedNumber = parts[0].trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+    val parsedEnd = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+    val invalidNumber = number.isNotBlank() && (
+        parsedNumber == null ||
+            (parts.size == 2 && (!allowRange || parsedEnd == null || !parsedEnd.isFinite() || parsedEnd <= parsedNumber))
+        )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(KMR.strings.nessu_edit_chapter)) },
@@ -57,17 +72,21 @@ fun EditChapterDialog(chapter: Chapter, originalEntryTitle: String?, onDismiss: 
                     onValueChange = { number = it },
                     label = { Text(stringResource(KMR.strings.nessu_chapter_number)) },
                     supportingText = {
-                        Text(stringResource(KMR.strings.nessu_chapter_number_hint))
+                        Text(
+                            stringResource(
+                                if (allowRange) KMR.strings.nessu_chapter_range_hint else KMR.strings.nessu_chapter_number_hint,
+                            ),
+                        )
                     },
                     isError = invalidNumber,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (allowRange) KeyboardType.Text else KeyboardType.Decimal),
                     singleLine = true,
                 )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name.trim().ifEmpty { null }, parsedNumber) },
+                onClick = { onSave(name.trim().ifEmpty { null }, parsedNumber, parsedEnd) },
                 enabled = !invalidNumber,
             ) {
                 Text(stringResource(MR.strings.action_save))

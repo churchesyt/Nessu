@@ -12,6 +12,9 @@ class GetChaptersByMangaId(
     suspend fun await(mangaId: Long, applyFilter: Boolean = false): List<Chapter> {
         return try {
             chapterRepository.getChapterByMangaId(mangaId, applyFilter)
+                // KMK -->
+                .let { chapters -> if (applyFilter) chapters.filterNot { it.visibilityOverride() == false } else chapters }
+            // KMK <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             emptyList()

@@ -7,7 +7,7 @@ import tachiyomi.domain.chapter.model.Chapter
  */
 fun List<Chapter>.removeDuplicates(currentChapter: Chapter): List<Chapter> {
     // KMK -->
-    return groupBy { it.readingNumber }
+    return groupBy { it.readingNumber to it.readingNumberEnd }
         // KMK <--
         .map { (_, chapters) ->
             chapters.find { it.id == currentChapter.id }

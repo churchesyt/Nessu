@@ -34,14 +34,18 @@ class GetNextChapters(
 
         // SY -->
         if (manga.source == MERGED_SOURCE_ID) {
+            // KMK -->
             val chapters = getMergedChaptersByMangaId.await(mangaId, applyFilter = true)
-                .sortedWith(getChapterSort(manga, sortDescending = false))
+            val ordered = chapters.sortedWith(
+                getChapterSort(manga, sortDescending = false, useCustomOrder = chapters.any { it.customNumber != null }),
+            )
 
             return if (onlyUnread) {
-                chapters.filterNot { it.read }
+                ordered.filterNot { it.read }
             } else {
-                chapters
+                ordered
             }
+            // KMK <--
         }
         if (manga.isEhBasedManga()) {
             val chapters = getChaptersByMangaId.await(mangaId, applyFilter = true)

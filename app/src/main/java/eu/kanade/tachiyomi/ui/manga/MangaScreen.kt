@@ -51,6 +51,7 @@ import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
+import eu.kanade.presentation.manga.components.ChapterVisibilityDialog
 import eu.kanade.presentation.manga.components.ClearMangaDialog
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
 import eu.kanade.presentation.manga.components.EditChapterDialog
@@ -529,8 +530,16 @@ class MangaScreen(
             is MangaScreenModel.Dialog.EditChapter -> EditChapterDialog(
                 chapter = dialog.chapter,
                 originalEntryTitle = dialog.originalEntryTitle,
+                allowRange = successState.manga.source == MERGED_SOURCE_ID || dialog.chapter.customNumberEnd != null,
                 onDismiss = onDismissRequest,
-                onSave = { name, number -> screenModel.editChapter(dialog.chapter.id, name, number) },
+                onSave = { name, number, end -> screenModel.editChapter(dialog.chapter.id, name, number, end) },
+            )
+            is MangaScreenModel.Dialog.ChapterVisibility -> ChapterVisibilityDialog(
+                chapters = dialog.chapters,
+                entryTitles = dialog.entryTitles,
+                visibleIds = dialog.visibleIds,
+                onDismiss = onDismissRequest,
+                onSave = { screenModel.saveChapterVisibility(dialog, it) },
             )
             // KMK <--
             MangaScreenModel.Dialog.SettingsSheet -> ChapterSettingsDialog(
@@ -545,6 +554,9 @@ class MangaScreen(
                 onResetToDefault = screenModel::resetToDefaultSettings,
                 scanlatorFilterActive = successState.scanlatorFilterActive,
                 onScanlatorFilterClicked = { showScanlatorsDialog = true },
+                // KMK -->
+                onChapterVisibilityClicked = screenModel::showChapterVisibilityDialog,
+                // KMK <--
             )
             MangaScreenModel.Dialog.TrackSheet -> {
                 NavigatorAdaptiveSheet(
