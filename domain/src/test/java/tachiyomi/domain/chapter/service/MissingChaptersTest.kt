@@ -51,6 +51,16 @@ class MissingChaptersTest {
         calculateChapterGap(99.0, -1.0) shouldBe 0
     }
 
+    // KMK -->
+    @Test
+    fun `chapter ranges cover every episode through their end`() {
+        val first = chapter(1.0)
+        val range = first.copy(memo = first.withCustomMetadata(null, 1.0, 7.0))
+        calculateChapterGap(chapter(8.0), range) shouldBe 0
+        calculateChapterGap(chapter(10.0), range) shouldBe 2
+    }
+    // KMK <--
+
     private fun chapter(number: Double) = Chapter.create().copy(
         chapterNumber = number,
     )
