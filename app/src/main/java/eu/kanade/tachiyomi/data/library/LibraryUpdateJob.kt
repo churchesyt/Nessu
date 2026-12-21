@@ -75,6 +75,7 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_C
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_READ
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_OUTSIDE_RELEASE_PERIOD
 import tachiyomi.domain.libraryUpdateError.interactor.DeleteLibraryUpdateErrors
+import tachiyomi.domain.libraryUpdateError.interactor.GetLibraryUpdateErrors
 import tachiyomi.domain.libraryUpdateError.interactor.InsertLibraryUpdateErrors
 import tachiyomi.domain.libraryUpdateError.model.LibraryUpdateError
 import tachiyomi.domain.libraryUpdateErrorMessage.interactor.InsertLibraryUpdateErrorMessages
@@ -258,7 +259,11 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
 
         // KMK -->
         // Check if specific manga IDs are provided for targeted update
-        val targetMangaIds = inputData.getLongArray(KEY_MANGA_IDS)?.toSet()
+        val targetMangaIds = if (inputData.getBoolean(KEY_RETRY_ERRORS, false)) {
+            Injekt.get<GetLibraryUpdateErrors>().await().map { it.mangaId }.toSet()
+        } else {
+            inputData.getLongArray(KEY_MANGA_IDS)?.toSet()
+        }
         if (targetMangaIds != null) {
             // Filter to only the specified manga IDs
             mangaToUpdate = libraryManga
@@ -818,6 +823,9 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
          * Key for specific manga IDs to update.
          */
         private const val KEY_MANGA_IDS = "manga_ids"
+        // KMK -->
+        private const val KEY_RETRY_ERRORS = "retry_errors"
+        // KMK <--
         // KMK <--
 
         fun setupTask(
@@ -882,6 +890,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             // SY <--
             // KMK -->
             mangaIds: List<Long>? = null,
+            retryErrors: Boolean = false,
             // KMK <--
         ): Boolean {
             val wm = context.workManager
@@ -900,6 +909,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 // SY <--
                 // KMK -->
                 KEY_MANGA_IDS to mangaIds?.toLongArray(),
+                KEY_RETRY_ERRORS to retryErrors,
                 // KMK <--
             )
 

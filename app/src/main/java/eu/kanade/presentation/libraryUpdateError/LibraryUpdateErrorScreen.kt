@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FindReplace
 import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.VerticalAlignTop
@@ -60,6 +61,9 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun LibraryUpdateErrorScreen(
     state: LibraryUpdateErrorScreenState,
+    // KMK -->
+    onRetryAll: () -> Unit,
+    // KMK <--
     onClick: (LibraryUpdateErrorItem) -> Unit,
     onClickCover: (LibraryUpdateErrorItem) -> Unit,
     onMultiMigrateClicked: () -> Unit,
@@ -113,6 +117,9 @@ fun LibraryUpdateErrorScreen(
                     state.items.size,
                 ),
                 itemCnt = state.items.size,
+                // KMK -->
+                onClickRetryAll = onRetryAll,
+                // KMK <--
                 navigateUp = navigateUp,
                 selectedCount = state.selected.size,
                 onClickUnselectAll = { onSelectAll(false) },
@@ -306,6 +313,9 @@ private fun LibraryUpdateErrorBottomBar(
 private fun LibraryUpdateErrorAppBar(
     title: String,
     itemCnt: Int,
+    // KMK -->
+    onClickRetryAll: () -> Unit,
+    // KMK <--
     navigateUp: () -> Unit,
     selectedCount: Int,
     onClickUnselectAll: () -> Unit,
@@ -321,6 +331,13 @@ private fun LibraryUpdateErrorAppBar(
             if (itemCnt > 0) {
                 AppBarActions(
                     persistentListOf(
+                        // KMK -->
+                        AppBar.Action(
+                            title = stringResource(KMR.strings.action_retry_failed_series),
+                            icon = Icons.Outlined.Refresh,
+                            onClick = onClickRetryAll,
+                        ),
+                        // KMK <--
                         AppBar.Action(
                             title = stringResource(MR.strings.action_select_all),
                             icon = Icons.Outlined.SelectAll,
