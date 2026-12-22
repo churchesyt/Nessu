@@ -266,7 +266,14 @@
     <string name="nessu_restore_split_message">Replace the parts with the original chapter? The parts’ individual progress and bookmarks will be removed.</string>
     <string name="nessu_split_chapter_hint">Enter the first page of each new part, separated by commas. The first part always starts at page 1 of %d.</string>
     <string name="nessu_split_start_pages">Start pages, e.g. 33, 61</string>
-    <string name="nessu_split_use_page">Add current page (%d)</string>
+    <string name="nessu_split_use_page">Start a chapter at page %d</string>
+    <string name="nessu_split_remove_page">Remove cut at page %d</string>
+    <string name="nessu_split_preview_page">Page %1$d of %2$d</string>
+    <string name="nessu_split_preview_image">Preview of page %d</string>
+    <string name="nessu_split_previous_page">Previous page</string>
+    <string name="nessu_split_next_page">Next page</string>
+    <string name="nessu_split_preview_unavailable">Page preview unavailable</string>
+    <string name="nessu_split_preview_part">Chapter %1$d · %2$d–%3$d</string>
     <string name="nessu_split_first_number">First chapter number</string>
     <string name="nessu_organize_chapter_failed">Could not organize this chapter.</string>
     <string name="nessu_drive_backup_failed">Sync completed, but the downloadable Google Drive backup could not be saved.</string>

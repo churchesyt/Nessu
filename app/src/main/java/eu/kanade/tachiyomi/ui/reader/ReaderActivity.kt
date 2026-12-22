@@ -738,7 +738,7 @@ class ReaderActivity : BaseActivity() {
             } else {
                 OrganizeChapterDialog(
                     split = mode == OrganizeMode.Split,
-                    pageCount = pageCount,
+                    pages = state.currentChapter?.pages.orEmpty(),
                     currentPage = state.currentPage,
                     chapterTitle = active.displayName,
                     starts = draftStarts,
