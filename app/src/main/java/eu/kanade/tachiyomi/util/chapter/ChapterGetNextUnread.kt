@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import exh.source.isEhBasedManga
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.manga.model.Manga
 
 /**
@@ -19,7 +20,9 @@ fun List<Chapter>.getNextUnread(
 ): Chapter? {
     return applyFilters(manga, downloadManager/* SY --> */, mergedManga/* SY <-- */).let { chapters ->
         // SY -->
-        if (manga.isEhBasedManga()) {
+        // KMK -->
+        if (manga.isEhBasedManga() && chapters.none { it.slice != null }) {
+            // KMK <--
             return@let if (manga.sortDescending()) {
                 chapters.firstOrNull()?.takeUnless { it.read }
             } else {
@@ -41,7 +44,9 @@ fun List<Chapter>.getNextUnread(
 fun List<ChapterList.Item>.getNextUnread(manga: Manga): Chapter? {
     return applyFilters(manga).let { chapters ->
         // SY -->
-        if (manga.isEhBasedManga()) {
+        // KMK -->
+        if (manga.isEhBasedManga() && chapters.none { it.chapter.slice != null }) {
+            // KMK <--
             return@let if (manga.sortDescending()) {
                 chapters.firstOrNull()?.takeUnless { it.chapter.read }
             } else {

@@ -1,18 +1,23 @@
 package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.content.Context
+import eu.kanade.domain.chapter.model.toDbChapter
+import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
+import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import mihon.core.archive.archiveReader
 import mihon.core.archive.epubReader
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.model.ChapterSlice
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergedMangaReference
 import tachiyomi.domain.source.model.StubSource
@@ -51,11 +56,20 @@ class ChapterLoader(
         withIOContext {
             logcat { "Loading pages for ${chapter.chapter.name}" }
             try {
-                val loader = getPageLoader(chapter)
+                // KMK -->
+                val slice = chapter.chapter.toDomainChapter()?.slice
+                val loader = if (slice == null) getPageLoader(chapter) else getSliceLoader(chapter, slice)
                 chapter.pageLoader = loader
 
-                val pages = loader.getPages()
-                    .onEach { it.chapter = chapter }
+                val loaded = loader.getPages()
+                val pages = if (slice != null && loader !is HttpPageLoader) {
+                    slice.pages(loaded).mapIndexed { index, page ->
+                        ReaderPage(index, page.url, page.imageUrl, stream = page.stream).apply { status = page.status }
+                    }
+                } else {
+                    loaded
+                }.onEach { it.chapter = chapter }
+                // KMK <--
 
                 if (pages.isEmpty()) {
                     throw Exception(context.stringResource(MR.strings.page_list_empty_error))
@@ -86,6 +100,31 @@ class ChapterLoader(
     private fun chapterIsReady(chapter: ReaderChapter): Boolean {
         return chapter.state is ReaderChapter.State.Loaded && chapter.pageLoader != null
     }
+
+    // KMK -->
+    private fun getSliceLoader(chapter: ReaderChapter, slice: ChapterSlice): PageLoader {
+        val originSource = sourceManager.getOrStub(slice.sourceId)
+        val originManga = manga.copy(source = slice.sourceId, url = slice.mangaUrl, ogTitle = slice.mangaTitle, favorite = false)
+        val origin = ReaderChapter(
+            checkNotNull(chapter.chapter.toDomainChapter()).copy(
+                url = slice.url,
+                name = slice.name,
+                scanlator = slice.scanlator,
+            ).toDbChapter(),
+        )
+        return when {
+            downloadManager.isChapterDownloaded(slice.name, slice.scanlator, slice.url, slice.mangaTitle, slice.sourceId) ->
+                DownloadPageLoader(origin, originManga, originSource, downloadManager, downloadProvider)
+            originSource is HttpSource -> HttpPageLoader(chapter, originSource, origin = origin, slice = slice)
+            originSource is LocalSource -> when (val format = originSource.getFormat(origin.chapter)) {
+                is Format.Directory -> DirectoryPageLoader(format.file)
+                is Format.Archive -> ArchivePageLoader(format.file.archiveReader(context))
+                is Format.Epub -> EpubPageLoader(format.file.epubReader(context))
+            }
+            else -> error(context.stringResource(MR.strings.source_not_installed, originSource.toString()))
+        }
+    }
+    // KMK <--
 
     /**
      * Returns the page loader to use for this [chapter].

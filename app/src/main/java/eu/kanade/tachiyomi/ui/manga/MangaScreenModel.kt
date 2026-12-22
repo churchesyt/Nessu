@@ -127,6 +127,7 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.model.NoChaptersException
+import tachiyomi.domain.chapter.model.isSplitOriginal
 import tachiyomi.domain.chapter.service.calculateChapterGap
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -320,7 +321,7 @@ class MangaScreenModel(
                         manga to mergedChapters
                     } else {
                         // KMK -->
-                        manga to chapters.filterNot { it.visibilityOverride() == false }
+                        manga to chapters.filterNot { it.isSplitOriginal || it.visibilityOverride() == false }
                         // KMK <--
                     }
                 }
@@ -473,7 +474,7 @@ class MangaScreenModel(
                     chapters = if (manga.source == MERGED_SOURCE_ID) {
                         chapters
                     } else {
-                        chapters.filterNot { it.chapter.visibilityOverride() == false }
+                        chapters.filterNot { it.chapter.isSplitOriginal || it.chapter.visibilityOverride() == false }
                     },
                     // KMK <--
                     // SY -->
@@ -1100,15 +1101,9 @@ class MangaScreenModel(
             val downloaded = if (manga.isLocal()) {
                 true
             } else {
-                downloadManager.isChapterDownloaded(
-                    chapter.name,
-                    chapter.scanlator,
-                    chapter.url,
-                    // SY -->
-                    manga.ogTitle,
-                    // SY <--
-                    manga.source,
-                )
+                // KMK -->
+                downloadManager.isChapterDownloaded(chapter, manga)
+                // KMK <--
             }
             val downloadState = when {
                 activeDownload != null -> activeDownload.status
@@ -2020,7 +2015,7 @@ class MangaScreenModel(
             getMergedChaptersByMangaId.await(manga.id, dedupe = false)
         } else {
             getMangaAndChapters.awaitChapters(manga.id)
-        }.distinctBy { it.id }
+        }.filterNot { it.isSplitOriginal }.distinctBy { it.id }
     // KMK <--
 
     fun showSettingsDialog() {

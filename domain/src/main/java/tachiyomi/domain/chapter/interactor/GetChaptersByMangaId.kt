@@ -3,6 +3,7 @@ package tachiyomi.domain.chapter.interactor
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.isSplitOriginal
 import tachiyomi.domain.chapter.repository.ChapterRepository
 
 class GetChaptersByMangaId(
@@ -13,7 +14,9 @@ class GetChaptersByMangaId(
         return try {
             chapterRepository.getChapterByMangaId(mangaId, applyFilter)
                 // KMK -->
-                .let { chapters -> if (applyFilter) chapters.filterNot { it.visibilityOverride() == false } else chapters }
+                .let { chapters ->
+                    if (applyFilter) chapters.filterNot { it.isSplitOriginal || it.visibilityOverride() == false } else chapters
+                }
             // KMK <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)

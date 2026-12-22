@@ -10,6 +10,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -22,6 +23,11 @@ fun ReaderTopBar(
     onOpenInWebView: (() -> Unit)?,
     onOpenInBrowser: (() -> Unit)?,
     onShare: (() -> Unit)?,
+    // KMK -->
+    onSplitChapter: (() -> Unit)?,
+    onExtractChapter: (() -> Unit)?,
+    onRestoreSplit: (() -> Unit)?,
+    // KMK <--
     modifier: Modifier = Modifier,
 ) {
     AppBar(
@@ -34,6 +40,17 @@ fun ReaderTopBar(
             AppBarActions(
                 actions = persistentListOf<AppBar.AppBarAction>().builder()
                     .apply {
+                        // KMK -->
+                        onSplitChapter?.let {
+                            add(AppBar.OverflowAction(stringResource(KMR.strings.nessu_split_chapter), onClick = it))
+                        }
+                        onExtractChapter?.let {
+                            add(AppBar.OverflowAction(stringResource(KMR.strings.nessu_extract_chapter), onClick = it))
+                        }
+                        onRestoreSplit?.let {
+                            add(AppBar.OverflowAction(stringResource(KMR.strings.nessu_restore_split), onClick = it))
+                        }
+                        // KMK <--
                         add(
                             AppBar.Action(
                                 title = stringResource(

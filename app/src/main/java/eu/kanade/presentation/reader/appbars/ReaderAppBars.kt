@@ -58,6 +58,11 @@ fun ReaderAppBars(
     chapterTitle: String?,
     navigateUp: () -> Unit,
     onClickTopAppBar: () -> Unit,
+    // KMK -->
+    onSplitChapter: (() -> Unit)?,
+    onExtractChapter: (() -> Unit)?,
+    onRestoreSplit: (() -> Unit)?,
+    // KMK <--
     bookmarked: Boolean,
     onToggleBookmarked: () -> Unit,
     onOpenInWebView: (() -> Unit)?,
@@ -134,6 +139,11 @@ fun ReaderAppBars(
                     navigateUp = navigateUp,
                     bookmarked = bookmarked,
                     onToggleBookmarked = onToggleBookmarked,
+                    // KMK -->
+                    onSplitChapter = onSplitChapter,
+                    onExtractChapter = onExtractChapter,
+                    onRestoreSplit = onRestoreSplit,
+                    // KMK <--
                     // SY -->
                     onOpenInWebView = null, // onOpenInWebView,
                     onOpenInBrowser = null, // onOpenInBrowser,

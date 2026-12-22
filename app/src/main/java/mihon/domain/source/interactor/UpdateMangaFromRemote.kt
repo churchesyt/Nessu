@@ -15,6 +15,7 @@ import mihon.domain.source.models.RemoteMangaUpdate
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
@@ -96,8 +97,14 @@ class UpdateMangaFromRemote(
         throttleFunc: suspend () -> Unit = {},
         // SY <--
     ): Result<RemoteMangaUpdate> {
+        // KMK -->
+        if (manga.url.startsWith("nessu-extracted:")) return Result.success(RemoteMangaUpdate(manga, emptyList()))
+        // KMK <--
         return try {
             val chapters = chapterRepository.getChapterByMangaId(manga.id)
+                // KMK -->
+                .filter { it.slice == null }
+                // KMK <--
                 .sortedBy { it.sourceOrder }
             val update = withIOContext {
                 // SY -->

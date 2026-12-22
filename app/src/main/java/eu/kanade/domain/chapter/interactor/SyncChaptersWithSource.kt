@@ -18,6 +18,8 @@ import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.NoChaptersException
+import tachiyomi.domain.chapter.model.isSplitOriginal
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.model.toChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.chapter.service.ChapterRecognition
@@ -76,9 +78,11 @@ class SyncChaptersWithSource(
         val newChapters = mutableListOf<Chapter>()
         val updatedChapters = mutableListOf<Chapter>()
         val removedChapters = dbChapters.filterNot { dbChapter ->
-            sourceChapters.any { sourceChapter ->
+            // KMK -->
+            dbChapter.isSplitOriginal || dbChapter.slice != null || sourceChapters.any { sourceChapter ->
                 dbChapter.url == sourceChapter.url
             }
+            // KMK <--
         }
 
         // Used to not set upload date of older chapters

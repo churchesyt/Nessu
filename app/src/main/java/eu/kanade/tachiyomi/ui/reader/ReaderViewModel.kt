@@ -90,6 +90,8 @@ import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.chapter.model.isSplitOriginal
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
@@ -279,13 +281,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         fun isChapterDownloaded(chapter: Chapter): Boolean {
             val chapterManga = mangaMap?.get(chapter.mangaId) ?: manga
-            return downloadManager.isChapterDownloaded(
-                chapterName = chapter.name,
-                chapterScanlator = chapter.scanlator,
-                chapterUrl = chapter.url,
-                mangaTitle = chapterManga.ogTitle,
-                sourceId = chapterManga.source,
-            )
+            return downloadManager.isChapterDownloaded(chapter, chapterManga)
         }
         // SY <--
 
@@ -868,7 +864,8 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY -->
         // KMK -->
         val manga = manga
-        if (manga != null && manga.isEhBasedManga() && !trackPreferences.isTrackProgressPaused(manga)) {
+        val isSlice = readerChapter.chapter.toDomainChapter()?.slice != null
+        if (!isSlice && manga != null && manga.isEhBasedManga() && !trackPreferences.isTrackProgressPaused(manga)) {
             // KMK <--
             viewModelScope.launchNonCancellable {
                 val chapterUpdates = unfilteredChapterList
@@ -886,12 +883,14 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead.get()
             .contains(LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_EXISTING)
-        if (!markDuplicateAsRead) return
+        if (!markDuplicateAsRead || isSlice) return
 
         val duplicateUnreadChapters = unfilteredChapterList
             .mapNotNull { chapter ->
                 if (
                     !chapter.read &&
+                    !chapter.isSplitOriginal &&
+                    chapter.slice == null &&
                     chapter.isRecognizedNumber &&
                     chapter.chapterNumber.toFloat() == readerChapter.chapter.chapter_number
                 ) {
@@ -953,6 +952,15 @@ class ReaderViewModel @JvmOverloads constructor(
 
     fun getChapterUrl(): String? {
         val sChapter = getCurrentChapter()?.chapter ?: return null
+        // KMK -->
+        val domainChapter = sChapter.toDomainChapter()
+        val slice = domainChapter?.slice
+        if (slice != null) {
+            val origin = sourceManager.getOrStub(slice.sourceId) as? HttpSource ?: return null
+            val original = domainChapter.copy(url = slice.url, name = slice.name, scanlator = slice.scanlator)
+            return runCatching { origin.getChapterUrl(original.toDbChapter()) }.getOrNull()
+        }
+        // KMK <--
         val source = if (manga?.source == MERGED_SOURCE_ID) {
             state.value.mergedManga?.get(sChapter.manga_id)?.source?.let { sourceId ->
                 sourceManager.getOrStub(sourceId) as? HttpSource

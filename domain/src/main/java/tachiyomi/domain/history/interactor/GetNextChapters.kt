@@ -6,6 +6,7 @@ import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
@@ -47,9 +48,12 @@ class GetNextChapters(
             }
             // KMK <--
         }
-        if (manga.isEhBasedManga()) {
-            val chapters = getChaptersByMangaId.await(mangaId, applyFilter = true)
-                .sortedWith(getChapterSort(manga, sortDescending = false))
+        // KMK -->
+        val available = getChaptersByMangaId.await(mangaId, applyFilter = true)
+        val useCustomOrder = available.any { it.customNumber != null }
+        val chapters = available.sortedWith(getChapterSort(manga, sortDescending = false, useCustomOrder = useCustomOrder))
+        if (manga.isEhBasedManga() && chapters.none { it.slice != null }) {
+            // KMK <--
 
             return if (onlyUnread) {
                 chapters.takeLast(1).takeUnless { it.firstOrNull()?.read == true }.orEmpty()
@@ -58,9 +62,6 @@ class GetNextChapters(
             }
         }
         // SY <--
-
-        val chapters = getChaptersByMangaId.await(mangaId, applyFilter = true)
-            .sortedWith(getChapterSort(manga, sortDescending = false))
 
         return if (onlyUnread) {
             chapters.filterNot { it.read }

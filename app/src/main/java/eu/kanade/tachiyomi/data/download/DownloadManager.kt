@@ -23,8 +23,11 @@ import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.slice
+import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.isLocal
@@ -136,8 +139,35 @@ class DownloadManager(
      * @param autoStart whether to start the downloader after enqueing the chapters.
      */
     fun downloadChapters(manga: Manga, chapters: List<Chapter>, autoStart: Boolean = true) {
-        downloader.queueChapters(manga, chapters, autoStart)
+        // KMK -->
+        val (virtual, regular) = chapters.partition { it.slice != null }
+        if (regular.isNotEmpty()) downloader.queueChapters(manga, regular, autoStart)
+        if (virtual.isEmpty()) return
+        launchIO {
+            val mangaRepository = Injekt.get<MangaRepository>()
+            val chapterRepository = Injekt.get<ChapterRepository>()
+            virtual.mapNotNull { it.slice }.groupBy { it.sourceId to it.mangaUrl }
+                .forEach { (entry, slices) ->
+                    val original = mangaRepository.getMangaByUrlAndSourceId(entry.second, entry.first) ?: return@forEach
+                    val originals = slices.distinctBy { it.url }.mapNotNull {
+                        chapterRepository.getChapterByUrlAndMangaId(it.url, original.id)
+                    }
+                    if (originals.isNotEmpty()) downloader.queueChapters(original, originals, autoStart)
+                }
+        }
+        // KMK <--
     }
+
+    // KMK -->
+    fun isChapterDownloaded(chapter: Chapter, manga: Manga): Boolean {
+        val slice = chapter.slice
+        return if (slice == null) {
+            isChapterDownloaded(chapter.name, chapter.scanlator, chapter.url, manga.ogTitle, manga.source)
+        } else {
+            isChapterDownloaded(slice.name, slice.scanlator, slice.url, slice.mangaTitle, slice.sourceId)
+        }
+    }
+    // KMK <--
 
     /**
      * Tells the downloader to enqueue the given list of downloads at the start of the queue.

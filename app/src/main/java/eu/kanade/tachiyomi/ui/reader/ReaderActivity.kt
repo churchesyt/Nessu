@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,11 +64,13 @@ import com.google.android.material.transition.platform.MaterialContainerTransfor
 import com.hippo.unifile.UniFile
 import eu.kanade.core.util.ifSourcesLoaded
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.chapter.interactor.OrganizeChapter
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.reader.ChapterListDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
+import eu.kanade.presentation.reader.OrganizeChapterDialog
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
@@ -137,6 +140,8 @@ import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.UrlUtils
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.model.isSplitOriginal
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.service.SourceManager
@@ -684,6 +689,80 @@ class ReaderActivity : BaseActivity() {
         }
         // SY <--
 
+        // KMK -->
+        var organizeMode by remember { mutableStateOf<OrganizeMode?>(null) }
+        var organizing by remember { mutableStateOf(false) }
+        val active = state.currentChapter?.chapter?.toDomainChapter()
+        var draftStarts by rememberSaveable(active?.id) { mutableStateOf("") }
+        val slice = active?.slice
+        val ownerUrl = state.mergedManga?.get(active?.mangaId)?.url ?: state.manga?.url
+        val readerMangaId = state.manga?.id
+        val canOrganize = active != null && readerMangaId != null && !viewModel.incognitoMode && !organizing
+        val pageCount = state.currentChapter?.pages?.size ?: 0
+        fun organize(action: suspend OrganizeChapter.() -> Unit) {
+            organizing = true
+            organizeMode = null
+            lifecycleScope.launch {
+                try {
+                    Injekt.get<OrganizeChapter>().action()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e)
+                    toast(KMR.strings.nessu_organize_chapter_failed)
+                } finally {
+                    organizing = false
+                }
+            }
+        }
+        val mode = organizeMode
+        if (mode != null && active != null && readerMangaId != null) {
+            if (mode == OrganizeMode.Restore) {
+                AlertDialog(
+                    onDismissRequest = { organizeMode = null },
+                    title = { Text(stringResource(KMR.strings.nessu_restore_split)) },
+                    text = { Text(stringResource(KMR.strings.nessu_restore_split_message)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            organize {
+                                val id = restore(active.id)
+                                startActivity(newIntent(this@ReaderActivity, readerMangaId, id))
+                                finish()
+                            }
+                        }) { Text(stringResource(MR.strings.action_ok)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { organizeMode = null }) { Text(stringResource(MR.strings.action_cancel)) }
+                    },
+                )
+            } else {
+                OrganizeChapterDialog(
+                    split = mode == OrganizeMode.Split,
+                    pageCount = pageCount,
+                    currentPage = state.currentPage,
+                    chapterTitle = active.displayName,
+                    starts = draftStarts,
+                    onStartsChange = { draftStarts = it },
+                    onDismiss = { organizeMode = null },
+                    onSplit = { starts, first ->
+                        organize {
+                            val firstId = split(active.id, starts, pageCount, first) {
+                                stringResource(MR.strings.display_mode_chapter, it.toString())
+                            }
+                            startActivity(newIntent(this@ReaderActivity, readerMangaId, firstId))
+                            finish()
+                        }
+                    },
+                    onExtract = { title ->
+                        organize {
+                            val id = extract(active.id, title, stringResource(MR.strings.display_mode_chapter, "1"))
+                            openMangaScreen(id)
+                        }
+                    },
+                )
+            }
+        }
+        // KMK <--
         ReaderAppBars(
             visible = state.menuVisible,
 
@@ -693,6 +772,19 @@ class ReaderActivity : BaseActivity() {
             // KMK <--
             navigateUp = onBackPressedDispatcher::onBackPressed,
             onClickTopAppBar = ::openMangaScreen,
+            // KMK -->
+            onSplitChapter = if (canOrganize && slice == null && active?.isSplitOriginal == false && pageCount > 1) {
+                { organizeMode = OrganizeMode.Split }
+            } else {
+                null
+            },
+            onExtractChapter = if (canOrganize) ({ organizeMode = OrganizeMode.Extract }) else null,
+            onRestoreSplit = if (canOrganize && slice != null && slice.mangaUrl == ownerUrl) {
+                { organizeMode = OrganizeMode.Restore }
+            } else {
+                null
+            },
+            // KMK <--
             bookmarked = state.bookmarked,
             onToggleBookmarked = viewModel::toggleChapterBookmark,
             onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
@@ -1018,15 +1110,23 @@ class ReaderActivity : BaseActivity() {
 
     private fun openMangaScreen() {
         viewModel.manga?.id?.let { id ->
-            startActivity(
-                Intent(this, MainActivity::class.java).apply {
-                    action = Constants.SHORTCUT_MANGA
-                    putExtra(Constants.MANGA_EXTRA, id)
-                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                },
-            )
+            openMangaScreen(id)
         }
     }
+
+    // KMK -->
+    private fun openMangaScreen(id: Long) {
+        startActivity(
+            Intent(this, MainActivity::class.java).apply {
+                action = Constants.SHORTCUT_MANGA
+                putExtra(Constants.MANGA_EXTRA, id)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+        )
+    }
+
+    private enum class OrganizeMode { Split, Extract, Restore }
+    // KMK <--
 
     private fun openChapterInWebView() {
         val manga = viewModel.manga ?: return

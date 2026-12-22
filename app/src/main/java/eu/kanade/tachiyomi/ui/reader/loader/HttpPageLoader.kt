@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
+import tachiyomi.domain.chapter.model.ChapterSlice
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
@@ -48,6 +49,10 @@ internal class HttpPageLoader(
     private val readerPreferences: ReaderPreferences = Injekt.get(),
     sourcePreferences: SourcePreferences = Injekt.get(),
     // SY <--
+    // KMK -->
+    private val origin: ReaderChapter = chapter,
+    private val slice: ChapterSlice? = null,
+    // KMK <--
 ) : PageLoader() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -119,15 +124,17 @@ internal class HttpPageLoader(
      */
     override suspend fun getPages(): List<ReaderPage> {
         val pages = try {
-            chapterCache.getPageListFromCache(chapter.chapter.toDomainChapter()!!)
+            chapterCache.getPageListFromCache(origin.chapter.toDomainChapter()!!)
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
             }
-            source.getPageList(chapter.chapter)
+            source.getPageList(origin.chapter)
         }
         // SY -->
-        val rp = pages.mapIndexed { index, page ->
+        // KMK -->
+        val rp = (slice?.pages(pages) ?: pages).mapIndexed { index, page ->
+            // KMK <--
             // Don't trust sources and use our own indexing
             ReaderPage(index, page.url, page.imageUrl)
         }
@@ -207,6 +214,9 @@ internal class HttpPageLoader(
         scope.cancel()
         queue.clear()
 
+        // KMK -->
+        if (slice != null) return
+        // KMK <--
         // Cache current page list progress for online chapters to allow a faster reopen
         chapter.pages?.let { pages ->
             launchIO {

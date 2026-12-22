@@ -11,6 +11,8 @@ import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.isSplitOriginal
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.model.toChapterUpdate
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
@@ -63,7 +65,8 @@ class SyncChapterProgressWithTrack(
             .sortedByDescending { it.sourceOrder }
         // KMK <--
 
-        val sortedChapters = dbChapters.sortedBy { if (merged) it.readingNumber else it.chapterNumber }
+        val hasSlices = chapters.any { it.slice != null }
+        val sortedChapters = dbChapters.sortedBy { if (merged || hasSlices) it.readingNumber else it.chapterNumber }
 
         // KMK -->
         var lastCheckChapter: Double
@@ -75,8 +78,8 @@ class SyncChapterProgressWithTrack(
          * Some mangas has name such as Volume 2 Chapter 1 which will corrupt the order
          * if we sort by chapterNumber.
          */
-        val chaptersCoveredByTracker = if (merged) {
-            sortedChapters.filter { it.readingNumberEnd <= remoteTrack.lastChapterRead }
+        val chaptersCoveredByTracker = if (merged || hasSlices) {
+            sortedChapters.filter { it.trackingNumber(merged) <= remoteTrack.lastChapterRead }
         } else {
             dbChapters.takeWhile { chapter ->
                 lastCheckChapter = checkingChapter
@@ -124,11 +127,11 @@ class SyncChapterProgressWithTrack(
         if (manga.source == MERGED_SOURCE_ID) {
             getMergedChaptersByMangaId.await(manga.id)
         } else {
-            getChaptersByMangaId.await(manga.id)
+            getChaptersByMangaId.await(manga.id).filterNot { it.isSplitOriginal }
         }
     // KMK <--
 }
 
 // KMK -->
-internal fun Chapter.trackingNumber(merged: Boolean): Double = if (merged) readingNumberEnd else chapterNumber
+internal fun Chapter.trackingNumber(merged: Boolean): Double = if (merged || slice != null) readingNumberEnd else chapterNumber
 // KMK <--

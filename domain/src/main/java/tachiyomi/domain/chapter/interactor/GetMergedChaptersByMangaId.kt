@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.flowOf
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.model.isSplitOriginal
+import tachiyomi.domain.chapter.model.slice
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.manga.model.MergedMangaReference
@@ -75,8 +77,8 @@ fun deduplicateMergedChapters(
 ): List<Chapter> {
     val merge = mangaReferences.firstOrNull { it.mangaSourceId == MERGED_SOURCE_ID }
         ?: return chapterList
-    val visible = chapterList.filter { it.visibilityOverride(merge.mergeUrl) != false }
-    val included = visible.filter { it.visibilityOverride(merge.mergeUrl) == true }
+    val visible = chapterList.filter { !it.isSplitOriginal && it.visibilityOverride(merge.mergeUrl) != false }
+    val included = visible.filter { it.visibilityOverride(merge.mergeUrl) == true || it.slice != null }
     val candidates = if (included.isEmpty()) {
         visible
     } else {

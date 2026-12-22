@@ -259,6 +259,16 @@
     <string name="nessu_chapter_range_hint">Use a number or a range such as 1–7 or 1.5–9.5. Leave blank to use the source number.</string>
     <string name="nessu_chapter_visibility">Choose visible chapters</string>
     <string name="nessu_chapter_visibility_empty">There are no chapters to choose from.</string>
+    <string name="nessu_split_chapter">Split chapter</string>
+    <string name="nessu_extract_chapter">Create series from chapter</string>
+    <string name="nessu_extract_title">New series title</string>
+    <string name="nessu_restore_split">Undo chapter split</string>
+    <string name="nessu_restore_split_message">Replace the parts with the original chapter? The parts’ individual progress and bookmarks will be removed.</string>
+    <string name="nessu_split_chapter_hint">Enter the first page of each new part, separated by commas. The first part always starts at page 1 of %d.</string>
+    <string name="nessu_split_start_pages">Start pages, e.g. 33, 61</string>
+    <string name="nessu_split_use_page">Add current page (%d)</string>
+    <string name="nessu_split_first_number">First chapter number</string>
+    <string name="nessu_organize_chapter_failed">Could not organize this chapter.</string>
     <string name="nessu_drive_backup_failed">Sync completed, but the downloadable Google Drive backup could not be saved.</string>
     <string name="nessu_drive_no_auto_backup">Sync completed, but there is no automatic backup to upload to Google Drive yet.</string>
     <!-- KMK -->
