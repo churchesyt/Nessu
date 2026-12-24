@@ -104,6 +104,10 @@ class ExtensionManager(
 
     private var subLanguagesEnabledOnFirstRun = preferences.enabledLanguages.isSet()
 
+    // KMK -->
+    internal fun installedExtensionsSnapshot(): Collection<Extension.Installed> = installedExtensionMapFlow.value.values
+    // KMK <--
+
     fun getExtensionPackage(sourceId: Long): String? {
         return installedExtensionsFlow.value.find { extension ->
             extension.sources.any { it.id == sourceId }
