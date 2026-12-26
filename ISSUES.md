@@ -173,6 +173,15 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **How to hit it:** update a merged entry with deduplication enabled when two of its sources both publish the same new chapter number.
 - **Fix:** determine which newly inserted chapter IDs survive the same deduplication used by the series screen before generating notification counts. Keep source-specific download handling independent.
 
+## A cold start can load every installed extension on the main thread
+
+- **Severity:** performance (grows with the number of installed extensions; with 272 of them a Galaxy Note 10+ took 36 s from process start to the first frame, about 30 s of it here)
+- **Where:** `init` and `initExtensions` in `app/src/main/java/eu/kanade/tachiyomi/extension/ExtensionManager.kt`, and `loadExtensions` in `app/src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt`.
+- **What happens:** The thread that first asks Injekt for the manager can synchronously load all extensions. Nessu already reuses the loaded list for background update checks.
+- **How to hit it:** Install many extensions and measure a cold start via ADB.
+- **Fix:** Port the background loading change and wait for it before publishing the sources.
+- **Upstream:** Mihon `5fa5f7e159` moves the initial load off the main thread. Its follow-up `270b78ba95` waits before publishing the list.
+
 ## Switching the global search filter refetches results that were waiting for the next batch
 
 - **Severity:** minor (a few extra network requests)
