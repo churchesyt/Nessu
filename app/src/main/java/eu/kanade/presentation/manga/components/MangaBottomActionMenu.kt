@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RemoveDone
@@ -86,6 +87,7 @@ fun MangaBottomActionMenu(
     onDeleteClicked: (() -> Unit)? = null,
     // KMK -->
     onEditClicked: (() -> Unit)? = null,
+    onChapterCbzClicked: (() -> Unit)? = null,
     // KMK <--
 ) {
     AnimatedVisibility(
@@ -193,6 +195,15 @@ fun MangaBottomActionMenu(
                         toConfirm = confirm[7],
                         onLongClick = { onLongClickItem(7) },
                         onClick = onEditClicked,
+                    )
+                }
+                if (onChapterCbzClicked != null) {
+                    Button(
+                        title = stringResource(KMR.strings.nessu_chapter_cbz),
+                        icon = Icons.Outlined.Folder,
+                        toConfirm = false,
+                        onLongClick = {},
+                        onClick = onChapterCbzClicked,
                     )
                 }
                 // KMK <--

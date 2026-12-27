@@ -1923,6 +1923,7 @@ class MangaScreenModel(
         // KMK -->
         data object ClearManga : Dialog
         data class EditChapter(val chapter: Chapter, val originalEntryTitle: String?) : Dialog
+        data class ChapterCbz(val chapter: Chapter) : Dialog
         data class ChapterVisibility(
             val chapters: List<Chapter>,
             val entryTitles: Map<Long, String>,
@@ -1949,6 +1950,10 @@ class MangaScreenModel(
             val title = getManga.await(chapter.mangaId)?.ogTitle?.takeIf { it.isNotBlank() }
             updateSuccessState { it.copy(dialog = Dialog.EditChapter(chapter, title)) }
         }
+    }
+
+    fun showChapterCbzDialog(chapter: Chapter) {
+        updateSuccessState { it.copy(dialog = Dialog.ChapterCbz(chapter)) }
     }
 
     fun editChapter(chapterId: Long, name: String?, number: Double?, numberEnd: Double?) {

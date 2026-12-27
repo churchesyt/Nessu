@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
 import com.hippo.unifile.UniFile
+import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
@@ -33,6 +34,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import uy.kohesive.injekt.injectLazy
 
 /**
  * This class is used to manage chapter downloads in the application. It must be instantiated once
@@ -47,6 +49,9 @@ class DownloadManager(
     private val sourceManager: SourceManager = Injekt.get(),
     private val downloadPreferences: DownloadPreferences = Injekt.get(),
 ) {
+    // KMK -->
+    private val cbzFiles: ChapterCbzFiles by injectLazy()
+    // KMK <--
 
     /**
      * Downloader whose only task is to download chapters.
@@ -160,6 +165,7 @@ class DownloadManager(
 
     // KMK -->
     fun isChapterDownloaded(chapter: Chapter, manga: Manga): Boolean {
+        if (cbzFiles.selectedTranslation(chapter) != null) return true
         val slice = chapter.slice
         return if (slice == null) {
             isChapterDownloaded(chapter.name, chapter.scanlator, chapter.url, manga.ogTitle, manga.source)

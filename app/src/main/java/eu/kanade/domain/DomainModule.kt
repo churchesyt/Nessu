@@ -1,5 +1,6 @@
 package eu.kanade.domain
 
+import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
 import eu.kanade.domain.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.chapter.interactor.OrganizeChapter
 import eu.kanade.domain.chapter.interactor.SetReadStatus
@@ -177,6 +178,7 @@ class DomainModule : InjektModule {
         addFactory { SyncChaptersWithSource(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         // KMK -->
         addFactory { OrganizeChapter(get(), get(), get()) }
+        addFactory { ChapterCbzFiles(get<android.app.Application>(), get(), get(), get()) }
         // KMK <--
         addFactory { GetAvailableScanlators(get()) }
         addFactory { FilterChaptersForDownload(get(), get(), get(), get()) }

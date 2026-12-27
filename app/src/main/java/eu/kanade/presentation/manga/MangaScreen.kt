@@ -187,6 +187,7 @@ fun MangaScreen(
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     // KMK -->
     onEditChapter: (Chapter) -> Unit,
+    onChapterCbz: (Chapter) -> Unit,
     // KMK <--
 
     // For chapter swipe
@@ -264,6 +265,7 @@ fun MangaScreen(
             onMultiDeleteClicked = onMultiDeleteClicked,
             // KMK -->
             onEditChapter = onEditChapter,
+            onChapterCbz = onChapterCbz,
             // KMK <--
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
@@ -329,6 +331,7 @@ fun MangaScreen(
             onMultiDeleteClicked = onMultiDeleteClicked,
             // KMK -->
             onEditChapter = onEditChapter,
+            onChapterCbz = onChapterCbz,
             // KMK <--
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
@@ -406,6 +409,7 @@ private fun MangaScreenSmallImpl(
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     // KMK -->
     onEditChapter: (Chapter) -> Unit,
+    onChapterCbz: (Chapter) -> Unit,
     // KMK <--
 
     // For chapter swipe
@@ -535,6 +539,7 @@ private fun MangaScreenSmallImpl(
                 onMultiDeleteClicked = onMultiDeleteClicked,
                 // KMK -->
                 onEditChapter = onEditChapter,
+                onChapterCbz = onChapterCbz,
                 // KMK <--
                 fillFraction = 1f,
             )
@@ -872,6 +877,7 @@ private fun MangaScreenLargeImpl(
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     // KMK -->
     onEditChapter: (Chapter) -> Unit,
+    onChapterCbz: (Chapter) -> Unit,
     // KMK <--
 
     // For swipe actions
@@ -996,6 +1002,7 @@ private fun MangaScreenLargeImpl(
                     onMultiDeleteClicked = onMultiDeleteClicked,
                     // KMK -->
                     onEditChapter = onEditChapter,
+                    onChapterCbz = onChapterCbz,
                     // KMK <--
                     fillFraction = 0.5f,
                 )
@@ -1272,6 +1279,7 @@ private fun SharedMangaBottomActionMenu(
     onMultiDeleteClicked: (List<Chapter>) -> Unit,
     // KMK -->
     onEditChapter: (Chapter) -> Unit,
+    onChapterCbz: (Chapter) -> Unit,
     // KMK <--
     fillFraction: Float,
     modifier: Modifier = Modifier,
@@ -1301,6 +1309,7 @@ private fun SharedMangaBottomActionMenu(
         },
         // KMK -->
         onEditClicked = selected.singleOrNull()?.let { item -> { onEditChapter(item.chapter) } },
+        onChapterCbzClicked = selected.singleOrNull()?.let { item -> { onChapterCbz(item.chapter) } },
         // KMK <--
         onDeleteClicked = {
             onMultiDeleteClicked(selected.fastMap { it.chapter })

@@ -51,6 +51,7 @@ import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
+import eu.kanade.presentation.manga.components.ChapterCbzDialog
 import eu.kanade.presentation.manga.components.ChapterVisibilityDialog
 import eu.kanade.presentation.manga.components.ClearMangaDialog
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
@@ -402,6 +403,7 @@ class MangaScreen(
             onMultiDeleteClicked = screenModel::showDeleteChapterDialog,
             // KMK -->
             onEditChapter = screenModel::showEditChapterDialog,
+            onChapterCbz = screenModel::showChapterCbzDialog,
             // KMK <--
             onChapterSwipe = screenModel::chapterSwipe,
             onChapterSelected = screenModel::toggleSelection,
@@ -540,6 +542,10 @@ class MangaScreen(
                 visibleIds = dialog.visibleIds,
                 onDismiss = onDismissRequest,
                 onSave = { screenModel.saveChapterVisibility(dialog, it) },
+            )
+            is MangaScreenModel.Dialog.ChapterCbz -> ChapterCbzDialog(
+                chapter = dialog.chapter,
+                onDismiss = onDismissRequest,
             )
             // KMK <--
             MangaScreenModel.Dialog.SettingsSheet -> ChapterSettingsDialog(

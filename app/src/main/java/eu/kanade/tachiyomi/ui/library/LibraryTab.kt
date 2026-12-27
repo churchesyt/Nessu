@@ -14,8 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -117,6 +120,18 @@ data object LibraryTab : Tab {
         val state by screenModel.state.collectAsState()
 
         val snackbarHostState = remember { SnackbarHostState() }
+        // KMK -->
+        var showManualEntry by rememberSaveable { mutableStateOf(false) }
+        if (showManualEntry) {
+            CreateManualEntryDialog(
+                onDismiss = { showManualEntry = false },
+                onCreated = { id ->
+                    showManualEntry = false
+                    navigator.push(MangaScreen(id))
+                },
+            )
+        }
+        // KMK <--
 
         val onClickRefresh: (Category?) -> Boolean = { category ->
             // SY -->
@@ -160,6 +175,9 @@ data object LibraryTab : Tab {
                     onClickFilter = screenModel::showSettingsDialog,
                     onClickRefresh = { onClickRefresh(state.activeCategory) },
                     onClickGlobalUpdate = { onClickRefresh(null) },
+                    // KMK -->
+                    onCreateManualEntry = { showManualEntry = true },
+                    // KMK <--
                     onClickOpenRandomManga = {
                         scope.launch {
                             val randomItem = screenModel.getRandomLibraryItemForCurrentCategory()

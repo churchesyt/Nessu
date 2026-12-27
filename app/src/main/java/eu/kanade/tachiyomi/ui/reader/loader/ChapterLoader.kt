@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.content.Context
+import com.hippo.unifile.UniFile
+import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
 import eu.kanade.domain.chapter.model.toDbChapter
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -25,6 +27,7 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.LocalSource
 import tachiyomi.source.local.io.Format
+import uy.kohesive.injekt.injectLazy
 
 /**
  * Loader used to retrieve the [PageLoader] for a given chapter.
@@ -42,6 +45,9 @@ class ChapterLoader(
     private val mergedManga: Map<Long, Manga>?,
     // SY <--
 ) {
+    // KMK -->
+    private val cbzFiles: ChapterCbzFiles by injectLazy()
+    // KMK <--
 
     /**
      * Assigns the chapter's page loader and loads the its pages. Returns immediately if the chapter
@@ -57,12 +63,18 @@ class ChapterLoader(
             logcat { "Loading pages for ${chapter.chapter.name}" }
             try {
                 // KMK -->
-                val slice = chapter.chapter.toDomainChapter()?.slice
-                val loader = if (slice == null) getPageLoader(chapter) else getSliceLoader(chapter, slice)
+                val domainChapter = chapter.chapter.toDomainChapter()
+                val translated = domainChapter?.let(cbzFiles::selectedTranslation)
+                val slice = domainChapter?.slice
+                val loader = when {
+                    translated != null -> ArchivePageLoader(checkNotNull(UniFile.fromFile(translated)).archiveReader(context))
+                    slice != null -> getSliceLoader(chapter, slice)
+                    else -> getPageLoader(chapter)
+                }
                 chapter.pageLoader = loader
 
                 val loaded = loader.getPages()
-                val pages = if (slice != null && loader !is HttpPageLoader) {
+                val pages = if (translated == null && slice != null && loader !is HttpPageLoader) {
                     slice.pages(loaded).mapIndexed { index, page ->
                         ReaderPage(index, page.url, page.imageUrl, stream = page.stream).apply { status = page.status }
                     }
@@ -84,6 +96,9 @@ class ChapterLoader(
                     page != null // <-- EH
                 ) {
                     chapter.requestedPage = /* SY --> */ page ?: /* SY <-- */ chapter.chapter.last_page_read
+                    // KMK -->
+                    if (translated != null) chapter.requestedPage = chapter.requestedPage.coerceIn(0, pages.lastIndex)
+                    // KMK <--
                 }
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
