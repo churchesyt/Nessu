@@ -628,7 +628,12 @@ object SettingsDataScreen : SearchableSettings {
 
         val basePreferences = getBasePreferences(syncServiceType, syncPreferences)
 
-        return if (syncServiceType != SyncManager.SyncService.NONE) {
+        // KMK -->
+        val driveSession by syncPreferences.googleDriveRefreshToken.collectAsState()
+        val canSync = syncServiceType != SyncManager.SyncService.NONE &&
+            (syncServiceType != SyncManager.SyncService.GOOGLE_DRIVE || driveSession.isNotBlank())
+        return if (canSync) {
+            // KMK <--
             basePreferences + getAdditionalPreferences(syncPreferences)
         } else {
             basePreferences
@@ -644,7 +649,9 @@ object SettingsDataScreen : SearchableSettings {
         val preferences = when (syncServiceType) {
             SyncManager.SyncService.NONE -> emptyList()
             SyncManager.SyncService.SYNCYOMI -> getSelfHostPreferences(syncPreferences)
-            SyncManager.SyncService.GOOGLE_DRIVE -> getGoogleDrivePreferences()
+            // KMK -->
+            SyncManager.SyncService.GOOGLE_DRIVE -> getGoogleDrivePreferences(syncPreferences)
+            // KMK <--
             // KMK -->
             SyncManager.SyncService.WEB_DAV -> getWebDavPreferences(syncPreferences)
             // KMK <--
@@ -677,10 +684,34 @@ object SettingsDataScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getGoogleDrivePreferences(): List<Preference> {
+    // KMK -->
+    private fun getGoogleDrivePreferences(syncPreferences: SyncPreferences): List<Preference> {
         val context = LocalContext.current
-        val googleDriveSync = Injekt.get<GoogleDriveService>()
+        val scope = rememberCoroutineScope()
+        val googleDriveSync = remember { Injekt.get<GoogleDriveService>() }
+        val session by syncPreferences.googleDriveRefreshToken.collectAsState()
+        val email by syncPreferences.googleDriveAccountEmail.collectAsState()
+        LaunchedEffect(session) {
+            if (session.isNotBlank() && email.isBlank()) googleDriveSync.loadAccountEmail()
+        }
+        if (session.isNotBlank()) {
+            return listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.nessu_drive_signed_in),
+                    subtitle = email.takeIf { it.isNotBlank() },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(KMR.strings.nessu_drive_sign_out),
+                    onClick = {
+                        googleDriveSync.signOut()
+                        scope.launch(Dispatchers.IO) { SyncDataJob.stop(context) }
+                    },
+                ),
+                getGoogleDrivePurge(),
+            )
+        }
         return listOf(
+            // KMK <--
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(SYMR.strings.pref_google_drive_sign_in),
                 onClick = {
@@ -701,7 +732,6 @@ object SettingsDataScreen : SearchableSettings {
                     }
                 },
             ),
-            getGoogleDrivePurge(),
         )
     }
 

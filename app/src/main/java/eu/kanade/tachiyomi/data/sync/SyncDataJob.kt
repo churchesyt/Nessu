@@ -36,6 +36,9 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
     // KMK <--
 
     override suspend fun doWork(): Result {
+        // KMK -->
+        if (!Injekt.get<SyncPreferences>().isSyncEnabled()) return Result.success()
+        // KMK <--
         if (tags.contains(TAG_AUTO)) {
             if (!context.isOnline()) {
                 return Result.retry()

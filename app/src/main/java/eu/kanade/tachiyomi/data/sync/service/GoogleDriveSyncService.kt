@@ -67,7 +67,9 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
     private val remoteFileName = "Komikku_sync.proto.gz"
     // KMK <--
 
-    private val googleDriveService = GoogleDriveService(context)
+    // KMK -->
+    private val googleDriveService: GoogleDriveService = Injekt.get()
+    // KMK <--
 
     private val protoBuf: ProtoBuf = Injekt.get()
 
@@ -293,7 +295,13 @@ class GoogleDriveSyncService(context: Context, json: Json, syncPreferences: Sync
 }
 
 class GoogleDriveService(private val context: Context) {
+    // KMK -->
+    private val sessionLock = Any()
+
+    @Volatile
     var driveService: Drive? = null
+        private set
+    // KMK <--
     companion object {
         const val REDIRECT_URI = "eu.kanade.google.oauth:/oauth2redirect"
     }
@@ -333,6 +341,33 @@ class GoogleDriveService(private val context: Context) {
 
         setupGoogleDriveService(accessToken, refreshToken)
     }
+
+    // KMK -->
+    fun signOut() = synchronized(sessionLock) {
+        driveService = null
+        syncPreferences.googleDriveRefreshToken.set("")
+        syncPreferences.googleDriveAccessToken.set("")
+        syncPreferences.googleDriveAccountEmail.set("")
+    }
+
+    suspend fun loadAccountEmail(): Unit = withIOContext {
+        val session = syncPreferences.googleDriveRefreshToken.get()
+        if (session.isBlank()) return@withIOContext
+        try {
+            refreshToken()
+            val email = driveService?.about()?.get()?.setFields("user(emailAddress)")?.execute()?.user?.emailAddress
+            synchronized(sessionLock) {
+                if (!email.isNullOrBlank() && syncPreferences.googleDriveRefreshToken.get() == session) {
+                    syncPreferences.googleDriveAccountEmail.set(email)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The account remains connected if its email is temporarily unavailable.
+        }
+    }
+    // KMK <--
 
     /**
      * Launches an Intent to open the user's default browser for Google Drive sign-in.
@@ -393,9 +428,13 @@ class GoogleDriveService(private val context: Context) {
         try {
             credential.refreshToken()
             val newAccessToken = credential.accessToken
-            // Save the new access token
-            syncPreferences.googleDriveAccessToken.set(newAccessToken)
-            setupGoogleDriveService(newAccessToken, credential.refreshToken)
+            // KMK -->
+            synchronized(sessionLock) {
+                check(syncPreferences.googleDriveRefreshToken.get() == refreshToken)
+                syncPreferences.googleDriveAccessToken.set(newAccessToken)
+                setupGoogleDriveService(newAccessToken, refreshToken)
+            }
+            // KMK <--
         } catch (e: TokenResponseException) {
             if (e.details.error == "invalid_grant") {
                 // The refresh token is invalid, prompt the user to sign in again
@@ -490,15 +529,15 @@ class GoogleDriveService(private val context: Context) {
             }
             // KMK <--
 
-            // Save the tokens to SyncPreferences
-            syncPreferences.googleDriveAccessToken.set(accessToken)
-            syncPreferences.googleDriveRefreshToken.set(refreshToken)
             // KMK -->
-            syncPreferences.syncService.set(SyncManager.SyncService.GOOGLE_DRIVE.value)
+            synchronized(sessionLock) {
+                setupGoogleDriveService(accessToken, refreshToken)
+                syncPreferences.googleDriveAccountEmail.set("")
+                syncPreferences.googleDriveAccessToken.set(accessToken)
+                syncPreferences.googleDriveRefreshToken.set(refreshToken)
+                syncPreferences.syncService.set(SyncManager.SyncService.GOOGLE_DRIVE.value)
+            }
             // KMK <--
-
-            setupGoogleDriveService(accessToken, refreshToken)
-            initGoogleDriveService()
 
             activity.runOnUiThread {
                 onSuccess()

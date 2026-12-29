@@ -35,6 +35,12 @@ class SyncPreferences(
         Preference.appStateKey("connection_google_drive_refresh_token"),
         "",
     )
+    // KMK -->
+    val googleDriveAccountEmail: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("connection_google_drive_account_email"),
+        "",
+    )
+    // KMK <--
 
     fun uniqueDeviceID(): String {
         val uniqueIDPreference = preferenceStore.getString(Preference.appStateKey("unique_device_id"), "")
@@ -50,6 +56,11 @@ class SyncPreferences(
     }
 
     fun isSyncEnabled(): Boolean {
+        // KMK -->
+        if (syncService.get() == SyncManager.SyncService.GOOGLE_DRIVE.value) {
+            return googleDriveRefreshToken.get().isNotBlank()
+        }
+        // KMK <--
         return syncService.get() != SyncManager.SyncService.NONE.value
     }
 

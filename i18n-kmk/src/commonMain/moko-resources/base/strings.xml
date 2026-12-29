@@ -256,6 +256,8 @@
     <string name="action_update_series_tracker_after_reading">Update tracker progress after reading</string>
     <!-- KMK -->
     <string name="nessu_app_name" translatable="false">Nessu</string>
+    <string name="nessu_drive_signed_in">Signed in</string>
+    <string name="nessu_drive_sign_out">Sign out</string>
     <string name="nessu_edit_chapter">Edit chapter</string>
     <string name="nessu_chapter_name">Custom name</string>
     <string name="nessu_chapter_number">Custom number</string>
