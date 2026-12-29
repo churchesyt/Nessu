@@ -192,7 +192,7 @@ enum class DiscordScreen(
     val imageUrl: String,
 ) {
     // KMK -->
-    APP(MR.strings.app_name, KMR.strings.discord_status_using, KOMIKKU_IMAGE),
+    APP(KMR.strings.nessu_app_name, KMR.strings.discord_status_using, KOMIKKU_IMAGE),
     LIBRARY(MR.strings.label_library, KMR.strings.discord_status_browsing, LIBRARY_IMAGE_URL),
     UPDATES(MR.strings.label_recent_updates, KMR.strings.discord_status_scrolling, UPDATES_IMAGE_URL),
     HISTORY(MR.strings.label_recent_manga, KMR.strings.discord_status_scrolling, HISTORY_IMAGE_URL),

@@ -49,6 +49,9 @@ env:
 
 jobs:
   triage:
+    # KMK -->
+    if: github.repository == 'komikku-app/komikku'
+    # KMK <--
     runs-on: 'ubuntu-24.04'
 
     steps:

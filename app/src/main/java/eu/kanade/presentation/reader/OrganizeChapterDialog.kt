@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +49,8 @@ import kotlinx.coroutines.delay
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
+import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.i18n.stringResource
-import kotlin.math.roundToInt
 
 // KMK -->
 @Composable
@@ -181,9 +180,10 @@ private fun SplitPreview(
             }
             if (pages.size > 1) {
                 Slider(
-                    value = pageNumber.toFloat(),
-                    onValueChange = { onPageChange(it.roundToInt()) },
-                    valueRange = 1f..pages.size.toFloat(),
+                    value = pageNumber,
+                    onValueChange = onPageChange,
+                    valueRange = 1..pages.size,
+                    steps = 0,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
