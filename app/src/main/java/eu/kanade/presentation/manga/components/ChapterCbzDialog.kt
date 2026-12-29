@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.util.lang.withIOContext
@@ -71,7 +72,7 @@ fun ChapterCbzDialog(chapter: Chapter, onDismiss: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runAction {
-                files.importTranslation(chapter, uri)
+                if (!files.importTranslation(chapter, uri)) context.toast(KMR.strings.nessu_cbz_original_retained)
                 refreshTranslation()
             }
         }

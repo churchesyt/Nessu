@@ -31,6 +31,7 @@ import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.storage.DiskUtil
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -142,7 +143,9 @@ internal fun CreateManualEntryDialog(onDismiss: () -> Unit, onCreated: (Long) ->
                     )
                     scope.launch {
                         try {
-                            onCreated(saveManualEntry(context, entry, cover, archives))
+                            val (id, originalsRemoved) = saveManualEntry(context, entry, cover, archives)
+                            if (!originalsRemoved) context.toast(KMR.strings.nessu_cbz_original_retained)
+                            onCreated(id)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -162,8 +165,8 @@ internal fun CreateManualEntryDialog(onDismiss: () -> Unit, onCreated: (Long) ->
 
 private val manualEntryLock = Mutex()
 
-private suspend fun saveManualEntry(context: Context, entry: Manga, cover: Uri?, archives: List<Uri>): Long = withIOContext {
-    manualEntryLock.withLock {
+private suspend fun saveManualEntry(context: Context, entry: Manga, cover: Uri?, archives: List<Uri>): Pair<Long, Boolean> = withIOContext {
+    val id = manualEntryLock.withLock {
         val name = DiskUtil.buildValidFilename(entry.ogTitle)
         require(name.isNotBlank() && name != "." && name != "..")
         val repository = Injekt.get<MangaRepository>()
@@ -199,7 +202,8 @@ private suspend fun saveManualEntry(context: Context, entry: Manga, cover: Uri?,
                     checkNotNull(resolver.openInputStream(uri)).use { input -> temp.outputStream().use { input.copyTo(it) } }
                     ChapterCbzFiles.validateCbz(temp)
                     val file = createFile(filename)
-                    temp.inputStream().use { input -> file.openOutputStream().use { input.copyTo(it) } }
+                    val copied = temp.inputStream().use { input -> file.openOutputStream().use { input.copyTo(it) } }
+                    check(copied == temp.length())
                 } finally {
                     temp.delete()
                 }
@@ -215,5 +219,7 @@ private suspend fun saveManualEntry(context: Context, entry: Manga, cover: Uri?,
             }
         }
     }
+    val originalsRemoved = archives.distinct().map { ChapterCbzFiles.deleteImportedOriginal(context, it) }.all { it }
+    id to originalsRemoved
 }
 // KMK <--

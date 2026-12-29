@@ -2,6 +2,7 @@ package eu.kanade.domain.chapter.interactor
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.util.storage.getUriCompat
@@ -51,6 +52,7 @@ class ChapterCbzFiles(
             validateCbz(temporary)
             Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             selectTranslation(chapter, enabled = true)
+            deleteImportedOriginal(context, uri)
         } finally {
             temporary.delete()
         }
@@ -113,6 +115,10 @@ class ChapterCbzFiles(
     private fun originalMarker(chapter: Chapter): File = File("${translation(chapter).path}.original")
 
     companion object {
+        fun deleteImportedOriginal(context: Context, uri: Uri): Boolean = runCatching {
+            DocumentsContract.isDocumentUri(context, uri) && DocumentsContract.deleteDocument(context.contentResolver, uri)
+        }.getOrDefault(false)
+
         fun validateCbz(file: File) {
             ZipFile(file).use { archive ->
                 check(
