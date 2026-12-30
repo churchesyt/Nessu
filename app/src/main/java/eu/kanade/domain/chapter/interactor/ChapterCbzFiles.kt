@@ -31,6 +31,14 @@ class ChapterCbzFiles(
     fun selectedTranslation(chapter: Chapter): File? =
         translation(chapter).takeIf { it.isFile && !originalMarker(chapter).exists() }
 
+    // KMK -->
+    suspend fun deleteTranslation(chapter: Chapter): Boolean = withIOContext {
+        Files.deleteIfExists(translation(chapter).toPath()).also {
+            originalMarker(chapter).delete()
+        }
+    }
+    // KMK <--
+
     suspend fun selectTranslation(chapter: Chapter, enabled: Boolean) = withIOContext {
         val marker = originalMarker(chapter)
         if (enabled) {

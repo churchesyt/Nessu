@@ -6,6 +6,7 @@ import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.util.system.toast
 import exh.log.xLogE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -20,6 +21,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.extension
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.interactor.GetCategories
@@ -31,6 +33,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -173,6 +176,10 @@ class DownloadManager(
             isChapterDownloaded(slice.name, slice.scanlator, slice.url, slice.mangaTitle, slice.sourceId)
         }
     }
+
+    suspend fun deleteTranslation(chapter: Chapter) {
+        if (cbzFiles.deleteTranslation(chapter)) cache.notifyChanges()
+    }
     // KMK <--
 
     /**
@@ -274,16 +281,34 @@ class DownloadManager(
         // KMK -->
         /** Ignore categories exclusion */
         ignoreCategoryExclusion: Boolean = false,
+        deleteSelectedTranslations: Boolean = false,
         // KMK <--
     ) {
         launchIO {
-            val filteredChapters = getChaptersToDelete(
+            val eligibleChapters = getChaptersToDelete(
                 chapters,
                 manga,
                 // KMK -->
                 ignoreCategoryExclusion,
                 // KMK <--
             )
+            // KMK -->
+            val filteredChapters = if (deleteSelectedTranslations) {
+                val (translations, originals) = eligibleChapters.partition { cbzFiles.selectedTranslation(it) != null }
+                val failures = translations.mapNotNull { chapter ->
+                    try {
+                        deleteTranslation(chapter)
+                        null
+                    } catch (e: java.io.IOException) {
+                        e
+                    }
+                }
+                if (failures.isNotEmpty()) withUIContext { context.toast(KMR.strings.nessu_cbz_delete_error) }
+                originals
+            } else {
+                eligibleChapters
+            }
+            // KMK <--
             if (filteredChapters.isEmpty()) {
                 return@launchIO
             }

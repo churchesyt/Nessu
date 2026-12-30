@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.chapter.interactor.ChapterCbzFiles
+import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -39,6 +40,9 @@ fun ChapterCbzDialog(chapter: Chapter, onDismiss: () -> Unit) {
     var translationSelected by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
+    // KMK -->
+    var confirmDelete by remember { mutableStateOf(false) }
+    // KMK <--
 
     suspend fun refreshTranslation() {
         val (exists, selected) = withIOContext {
@@ -78,6 +82,29 @@ fun ChapterCbzDialog(chapter: Chapter, onDismiss: () -> Unit) {
         }
     }
 
+    // KMK -->
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(KMR.strings.nessu_cbz_delete_translation)) },
+            text = { Text(stringResource(KMR.strings.nessu_cbz_delete_confirmation)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    runAction {
+                        Injekt.get<DownloadManager>().deleteTranslation(chapter)
+                        refreshTranslation()
+                    }
+                }) { Text(stringResource(MR.strings.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(MR.strings.action_cancel)) }
+            },
+        )
+        return
+    }
+    // KMK <--
+
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(KMR.strings.nessu_chapter_cbz)) },
@@ -113,6 +140,11 @@ fun ChapterCbzDialog(chapter: Chapter, onDismiss: () -> Unit) {
                             ),
                         )
                     }
+                    // KMK -->
+                    TextButton(enabled = !busy, onClick = { confirmDelete = true }) {
+                        Text(stringResource(KMR.strings.nessu_cbz_delete_translation))
+                    }
+                    // KMK <--
                 }
                 if (error) Text(stringResource(KMR.strings.nessu_cbz_error))
             }

@@ -499,7 +499,9 @@ class DownloadCache(
         // SY <--
     }
 
-    private fun notifyChanges() {
+    // KMK -->
+    internal fun notifyChanges() {
+        // KMK <--
         scope.launchNonCancellable {
             _changes.send(Unit)
         }

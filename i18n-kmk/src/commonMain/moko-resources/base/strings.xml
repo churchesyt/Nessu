@@ -270,7 +270,10 @@
     <string name="nessu_cbz_import">Import translated CBZ</string>
     <string name="nessu_cbz_use_original">Read the original</string>
     <string name="nessu_cbz_use_translation">Read the translation</string>
-    <string name="nessu_cbz_error">Could not open or copy the CBZ. Check the file and available storage.</string>
+    <string name="nessu_cbz_delete_translation">Delete translated CBZ</string>
+    <string name="nessu_cbz_delete_confirmation">Delete the translated file and use the original chapter?</string>
+    <string name="nessu_cbz_delete_error">Could not delete the translated CBZ.</string>
+    <string name="nessu_cbz_error">Could not open, copy or delete the CBZ. Check the file and available storage.</string>
     <string name="nessu_cbz_original_retained">Import complete. Some original CBZ files could not be deleted.</string>
     <string name="nessu_manual_entry">Create local entry</string>
     <string name="nessu_manual_title">Title</string>

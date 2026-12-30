@@ -1505,6 +1505,7 @@ class MangaScreenModel(
                                 manga,
                                 source,
                                 ignoreCategoryExclusion = true,
+                                deleteSelectedTranslations = true,
                             )
                             if (source.isLocal()) {
                                 // Refresh chapters state for Local source
@@ -1523,6 +1524,7 @@ class MangaScreenModel(
                             state.source,
                             // KMK -->
                             ignoreCategoryExclusion = true,
+                            deleteSelectedTranslations = true,
                             // KMK <--
                         )
                         // KMK -->
