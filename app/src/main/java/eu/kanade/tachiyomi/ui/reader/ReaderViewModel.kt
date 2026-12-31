@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.writeAdjustedReaderImage
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.editCover
@@ -1234,7 +1235,9 @@ class ReaderViewModel @JvmOverloads constructor(
      * Saves the image of the selected page on the pictures directory and notifies the UI of the result.
      * There's also a notification to allow sharing the image somewhere else or deleting it.
      */
-    fun saveImage(useExtraPage: Boolean) {
+    // KMK -->
+    fun saveImage(useExtraPage: Boolean, withAdjustments: Boolean = false) {
+        // KMK <--
         // SY -->
         val page = if (useExtraPage) {
             (state.value.dialog as? Dialog.PageActions)?.extraPage
@@ -1263,13 +1266,21 @@ class ReaderViewModel @JvmOverloads constructor(
         // Copy file in background.
         viewModelScope.launchNonCancellable {
             try {
-                val uri = imageSaver.save(
-                    image = Image.Page(
-                        inputStream = page.stream!!,
-                        name = filename,
-                        location = Location.Pictures.create(relativePath),
-                    ),
-                )
+                // KMK -->
+                val openPage = checkNotNull(page.stream)
+                val location = Location.Pictures.create(relativePath)
+                val uri = if (withAdjustments) {
+                    val temporary = java.io.File.createTempFile("reader-adjusted-", ".png", context.cacheDir)
+                    try {
+                        writeAdjustedReaderImage(context, readerPreferences, openPage, temporary)
+                        imageSaver.save(Image.Page({ temporary.inputStream() }, "$filename-adjusted", location))
+                    } finally {
+                        temporary.delete()
+                    }
+                } else {
+                    imageSaver.save(Image.Page(openPage, filename, location))
+                }
+                // KMK <--
                 withUIContext {
                     notifier.onComplete(uri)
                     eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri)))

@@ -161,6 +161,17 @@ class ReaderPreferences(
 
     val invertedColors: Preference<Boolean> = preferenceStore.getBoolean("pref_inverted_colors", false)
 
+    // KMK -->
+    val imageSaturation: Preference<Int> = preferenceStore.getInt("reader_image_saturation", 100)
+    val imageContrast: Preference<Int> = preferenceStore.getInt("reader_image_contrast", 100)
+    val imageBrightness: Preference<Int> = preferenceStore.getInt("reader_image_brightness", 0)
+    val imageTemperature: Preference<Int> = preferenceStore.getInt("reader_image_temperature", 0)
+    val imageGamma: Preference<Int> = preferenceStore.getInt("reader_image_gamma", 100)
+    val imageSharpness: Preference<Int> = preferenceStore.getInt("reader_image_sharpness", 0)
+    val upscaleSmallPages: Preference<Boolean> = preferenceStore.getBoolean("reader_upscale_small_pages", false)
+    val upscaleLargePages: Preference<Boolean> = preferenceStore.getBoolean("reader_upscale_large_pages", false)
+    // KMK <--
+
     // endregion
 
     // region Controls

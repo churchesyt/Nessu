@@ -39,6 +39,9 @@ fun ReaderPageActionsDialog(
     onSaveCombined: () -> Unit,
     hasExtraPage: Boolean,
     // SY <--
+    // KMK -->
+    onSaveAdjusted: (useExtraPage: Boolean) -> Unit,
+    // KMK <--
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
     // SY -->
@@ -47,6 +50,32 @@ fun ReaderPageActionsDialog(
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         Column(modifier = Modifier.padding(vertical = 16.dp)) {
+            // KMK -->
+            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                ActionButton(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(
+                        if (hasExtraPage) KMR.strings.nessu_save_first_page_adjusted else KMR.strings.nessu_save_image_adjusted,
+                    ),
+                    icon = Icons.Outlined.Save,
+                    onClick = {
+                        onSaveAdjusted(false)
+                        onDismissRequest()
+                    },
+                )
+                if (hasExtraPage) {
+                    ActionButton(
+                        modifier = Modifier.weight(1f),
+                        title = stringResource(KMR.strings.nessu_save_second_page_adjusted),
+                        icon = Icons.Outlined.Save,
+                        onClick = {
+                            onSaveAdjusted(true)
+                            onDismissRequest()
+                        },
+                    )
+                }
+            }
+            // KMK <--
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {

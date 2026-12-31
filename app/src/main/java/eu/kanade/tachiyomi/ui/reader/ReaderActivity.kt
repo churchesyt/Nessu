@@ -10,8 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
@@ -107,6 +105,8 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.VerticalPagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.readerImageColorFilter
+import eu.kanade.tachiyomi.ui.reader.viewer.setReaderDetailEffect
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.isNightMode
@@ -441,6 +441,15 @@ class ReaderActivity : BaseActivity() {
                             }
                         },
                         onShareCombined = viewModel::shareImages,
+                        // KMK -->
+                        onSaveAdjusted = { extra ->
+                            if (externalStoragePermissionNotGranted) {
+                                permissionRequester.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            } else {
+                                viewModel.saveImage(extra, withAdjustments = true)
+                            }
+                        },
+                        // KMK <--
                         onSaveCombined = {
                             // KMK -->
                             if (externalStoragePermissionNotGranted) {
@@ -1440,30 +1449,6 @@ class ReaderActivity : BaseActivity() {
      */
     private inner class ReaderConfig {
 
-        private fun getCombinedPaint(grayscale: Boolean, invertedColors: Boolean): Paint {
-            return Paint().apply {
-                colorFilter = ColorMatrixColorFilter(
-                    ColorMatrix().apply {
-                        if (grayscale) {
-                            setSaturation(0f)
-                        }
-                        if (invertedColors) {
-                            postConcat(
-                                ColorMatrix(
-                                    floatArrayOf(
-                                        -1f, 0f, 0f, 0f, 255f,
-                                        0f, -1f, 0f, 0f, 255f,
-                                        0f, 0f, -1f, 0f, 255f,
-                                        0f, 0f, 0f, 1f, 0f,
-                                    ),
-                                ),
-                            )
-                        }
-                    },
-                )
-            }
-        }
-
         private val grayBackgroundColor = Color.rgb(0x20, 0x21, 0x25)
 
         /*
@@ -1498,12 +1483,36 @@ class ReaderActivity : BaseActivity() {
             combine(
                 readerPreferences.grayscale.changes(),
                 readerPreferences.invertedColors.changes(),
-            ) { grayscale, invertedColors -> grayscale to invertedColors }
-                .onEach { (grayscale, invertedColors) ->
-                    setLayerPaint(grayscale, invertedColors)
-                }
+                // KMK -->
+                combine(
+                    readerPreferences.imageSaturation.changes(),
+                    readerPreferences.imageContrast.changes(),
+                    readerPreferences.imageBrightness.changes(),
+                    readerPreferences.imageTemperature.changes(),
+                ) { saturation, contrast, brightness, temperature ->
+                    ReaderColorValues(
+                        saturation.coerceIn(0, 200),
+                        contrast.coerceIn(0, 200),
+                        brightness.coerceIn(-50, 50),
+                        temperature.coerceIn(-50, 50),
+                    )
+                },
+            ) { grayscale, invertedColors, colors ->
+                Triple(grayscale, invertedColors, colors)
+            }
+                .onEach { (grayscale, invertedColors, colors) -> setLayerPaint(grayscale, invertedColors, colors) }
+                // KMK <--
                 .launchIn(lifecycleScope)
 
+            // KMK -->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                combine(readerPreferences.imageGamma.changes(), readerPreferences.imageSharpness.changes(), ::Pair)
+                    .onEach { (gamma, sharpness) ->
+                        binding.viewerContainer.setReaderDetailEffect(gamma.coerceIn(50, 200), sharpness.coerceIn(0, 100))
+                    }
+                    .launchIn(lifecycleScope)
+            }
+            // KMK <--
             combine(
                 readerPreferences.fullscreen.changes(),
                 readerPreferences.drawUnderCutout.changes(),
@@ -1622,11 +1631,19 @@ class ReaderActivity : BaseActivity() {
 
             viewModel.setBrightnessOverlayValue(value)
         }
-        private fun setLayerPaint(grayscale: Boolean, invertedColors: Boolean) {
-            val paint = if (grayscale || invertedColors) getCombinedPaint(grayscale, invertedColors) else null
+        // KMK -->
+        private fun setLayerPaint(grayscale: Boolean, invertedColors: Boolean, colors: ReaderColorValues) {
+            val (saturation, contrast, brightness, temperature) = colors
+            val filter = readerImageColorFilter(grayscale, invertedColors, saturation, contrast, brightness, temperature)
+            val paint = filter?.let { Paint().apply { colorFilter = it } }
             binding.viewerContainer.setLayerType(LAYER_TYPE_HARDWARE, paint)
         }
+        // KMK <--
     }
+
+    // KMK -->
+    private data class ReaderColorValues(val saturation: Int, val contrast: Int, val brightness: Int, val temperature: Int)
+    // KMK <--
 
     // KMK -->
     /** Between onResume and onPause. The lifecycle's own state only becomes resumed after onResume returns. */

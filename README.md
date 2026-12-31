@@ -19,6 +19,8 @@ Lector de manga y cómics para Android, basado en Komikku. Requiere **Android 8.
 - **Doujin Tracker y progreso por serie.** Pausa las actualizaciones del tracker en una serie y reanúdalas para sincronizar lo leído.
 - **Series fusionadas.** Elige qué capítulos se muestran, edita sus títulos y números, y usa rangos como `1-7` o `1.5-9.5`. El conteo de no leídos aplica la deduplicación del merge cuando está activa.
 - **División por páginas.** Marca cortes con una vista previa en el lector. Cada parte conserva su propio progreso y número para el tracker. También puedes crear una serie independiente a partir de un capítulo.
+- **Ajustes de imagen.** Cambia saturación, contraste, brillo y temperatura en vivo. Desde Android 13 también puedes ajustar gamma y nitidez. El lector guarda los valores para los próximos capítulos.
+- **Scale2x y exportación.** Activa el reescalado en el filtro personalizado para intercambiar la página visible sin salir del capítulo. Puedes incluir imágenes de mayor resolución y usar **Guardar imagen con ajustes** para exportar una copia PNG con los efectos aplicados.
 - **Traducciones CBZ.** Mantén pulsado un capítulo y toca el icono de carpeta. Puedes compartir el CBZ original con su nombre de descarga e importar una traducción, por ejemplo de Koharu. Ambas versiones comparten progreso y puedes alternar entre ellas.
 - **Entradas locales.** En el menú de la biblioteca puedes crear una serie con sus datos, portada y varios CBZ.
 - **Extensiones.** Oculta o restaura extensiones instaladas y disponibles en lote. Las comprobaciones de actualizaciones se hacen en segundo plano.

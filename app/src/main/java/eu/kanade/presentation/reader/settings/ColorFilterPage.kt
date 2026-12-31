@@ -1,18 +1,26 @@
 package eu.kanade.presentation.reader.settings
 
+import android.os.Build
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
 import androidx.core.graphics.red
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.Companion.ColorFilterMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
@@ -121,7 +129,70 @@ internal fun ColorFilterPage(screenModel: ReaderSettingsScreenModel) {
         label = stringResource(MR.strings.pref_inverted_colors),
         pref = screenModel.preferences.invertedColors,
     )
+
+    // KMK -->
+    ImageAdjustments(screenModel.preferences)
+    // KMK <--
 }
+
+// KMK -->
+@Composable
+private fun ImageAdjustments(preferences: ReaderPreferences) {
+    Text(
+        text = stringResource(KMR.strings.nessu_reader_image_adjustments),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+    ImageSlider(preferences.imageSaturation, 0..200, stringResource(KMR.strings.nessu_reader_saturation))
+    ImageSlider(preferences.imageContrast, 0..200, stringResource(KMR.strings.nessu_reader_contrast))
+    ImageSlider(preferences.imageBrightness, -50..50, stringResource(KMR.strings.nessu_reader_brightness))
+    ImageSlider(preferences.imageTemperature, -50..50, stringResource(KMR.strings.nessu_reader_temperature))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ImageSlider(preferences.imageGamma, 50..200, stringResource(KMR.strings.nessu_reader_gamma))
+        ImageSlider(preferences.imageSharpness, 0..100, stringResource(KMR.strings.nessu_reader_sharpness))
+    }
+    CheckboxItem(
+        label = stringResource(KMR.strings.nessu_reader_upscale),
+        pref = preferences.upscaleSmallPages,
+    )
+    val upscaleEnabled by preferences.upscaleSmallPages.collectAsState()
+    if (upscaleEnabled) {
+        CheckboxItem(
+            label = stringResource(KMR.strings.nessu_reader_upscale_large),
+            pref = preferences.upscaleLargePages,
+        )
+    }
+    TextButton(
+        onClick = {
+            preferences.imageSaturation.delete()
+            preferences.imageContrast.delete()
+            preferences.imageBrightness.delete()
+            preferences.imageTemperature.delete()
+            preferences.imageGamma.delete()
+            preferences.imageSharpness.delete()
+            preferences.upscaleSmallPages.delete()
+            preferences.upscaleLargePages.delete()
+        },
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) {
+        Text(stringResource(KMR.strings.nessu_reader_reset_image_adjustments))
+    }
+}
+
+@Composable
+private fun ImageSlider(preference: Preference<Int>, range: IntRange, label: String) {
+    val value by preference.collectAsState()
+    SliderItem(
+        value = value.coerceIn(range),
+        valueRange = range,
+        steps = 0,
+        valueString = "${value.coerceIn(range)}%",
+        label = label,
+        onChange = { preference.set(it) },
+        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
+}
+// KMK <--
 
 private fun getColorValue(currentColor: Int, color: Int, mask: Long, bitShift: Int): Int {
     return (color shl bitShift) or (currentColor and mask.inv().toInt())

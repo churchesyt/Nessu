@@ -17,8 +17,12 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
+import eu.kanade.tachiyomi.ui.reader.viewer.ReaderUpscaleMode
+import eu.kanade.tachiyomi.ui.reader.viewer.readerUpscaleModes
+import eu.kanade.tachiyomi.ui.reader.viewer.upscaleReaderPage
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.dpToPx
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collectLatest
@@ -151,7 +155,15 @@ class WebtoonPageHolder(
                             progressIndicator.setProgress(value)
                         }
                     }
-                    Page.State.Ready -> setImage()
+                    // KMK -->
+                    Page.State.Ready -> {
+                        var replacing = false
+                        readerUpscaleModes().collectLatest { mode ->
+                            setImage(mode, replacing)
+                            replacing = true
+                        }
+                    }
+                    // KMK <--
                     is Page.State.Error -> setError(state.error)
                 }
             }
@@ -188,8 +200,10 @@ class WebtoonPageHolder(
     /**
      * Called when the page is ready.
      */
-    private suspend fun setImage() {
-        progressIndicator.setProgress(0)
+    // KMK -->
+    private suspend fun setImage(mode: ReaderUpscaleMode, replacing: Boolean) {
+        if (!replacing) progressIndicator.setProgress(0)
+        // KMK <--
 
         val streamFn = page?.stream ?: return
 
@@ -199,6 +213,10 @@ class WebtoonPageHolder(
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)
             }
+            // KMK -->
+            if (replacing && isAnimated) return
+            val upscaled = upscaleReaderPage(frame.context, source, isAnimated, mode)
+            // KMK <--
             withUIContext {
                 frame.setImage(
                     source,
@@ -210,13 +228,21 @@ class WebtoonPageHolder(
                         (viewer.config.imageCropBorders && viewer.isContinuous) ||
                             (viewer.config.continuousCropBorders && !viewer.isContinuous),
                     ),
+                    // KMK -->
+                    upscaled = upscaled,
+                    // KMK <--
                 )
                 removeErrorLayout()
             }
         } catch (e: Throwable) {
+            // KMK -->
+            if (e is CancellationException) throw e
+            // KMK <--
             logcat(LogPriority.ERROR, e)
             withUIContext {
-                setError(e)
+                // KMK -->
+                if (!replacing) setError(e)
+                // KMK <--
             }
         }
     }
