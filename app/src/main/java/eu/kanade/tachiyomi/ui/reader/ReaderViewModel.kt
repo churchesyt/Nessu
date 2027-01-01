@@ -40,6 +40,7 @@ import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.model.WebtoonPosition
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
@@ -77,6 +78,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.storage.UniFileTempFileManager
@@ -86,6 +89,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.data.DatabaseHandler
 import tachiyomi.decoder.ImageDecoder
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetMergedChaptersByMangaId
@@ -109,6 +113,7 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import uy.kohesive.injekt.injectLazy
 import java.time.Instant
 import java.util.Date
 
@@ -172,6 +177,11 @@ class ReaderViewModel @JvmOverloads constructor(
     /**
      * The visible page index of the currently loaded chapter. Used to restore from process kill.
      */
+    // KMK -->
+    private val webtoonPositionDatabase: DatabaseHandler by injectLazy()
+    private val webtoonPositionWrites = Mutex()
+    // KMK <--
+
     private var chapterPageIndex = savedState.get<Int>("page_index") ?: -1
         set(value) {
             savedState["page_index"] = value
@@ -564,8 +574,25 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY -->
         page: Int? = null,
         // SY <--
+        // KMK -->
+        restoreWebtoon: Boolean = true,
+        // KMK <--
     ): ViewerChapters {
         loader.loadChapter(chapter /* SY --> */, page/* SY <-- */)
+
+        // KMK -->
+        if (restoreWebtoon) {
+            chapter.webtoonPosition = if (!incognitoMode && page == null) {
+                webtoonPositionDatabase.awaitOneOrNull {
+                    webtoonPositionsQueries.getPosition(chapter.chapter.id!!) { index, fraction ->
+                        WebtoonPosition(index.toInt(), fraction)
+                    }
+                }
+            } else {
+                null
+            }
+        }
+        // KMK <--
 
         val chapterPos = chapterList.indexOf(chapter)
         val newChapters = ViewerChapters(
@@ -604,7 +631,9 @@ class ReaderViewModel @JvmOverloads constructor(
             restartReadTimer()
 
             try {
-                loadChapter(loader, chapter)
+                // KMK -->
+                loadChapter(loader, chapter, restoreWebtoon = false)
+                // KMK <--
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -715,6 +744,15 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
+
+        // KMK -->
+        if (!incognitoMode && page.status !is Page.State.Error &&
+            state.value.viewer is PagerViewer && selectedChapter.webtoonPosition != null
+        ) {
+            selectedChapter.webtoonPosition = null
+            writeWebtoonPosition(selectedChapter, null)
+        }
+        // KMK <--
 
         // Save last page read and mark as read if needed
         viewModelScope.launchNonCancellable {
@@ -935,6 +973,35 @@ class ReaderViewModel @JvmOverloads constructor(
     fun restartReadTimer() {
         chapterReadStartTime = Instant.now().toEpochMilli()
     }
+
+    // KMK -->
+    internal fun saveWebtoonPosition(chapter: ReaderChapter, position: WebtoonPosition) {
+        if (incognitoMode || chapter.webtoonPosition == position) return
+        chapter.webtoonPosition = position
+        writeWebtoonPosition(chapter, position)
+    }
+
+    private fun writeWebtoonPosition(chapter: ReaderChapter, position: WebtoonPosition?) {
+        val id = chapter.chapter.id ?: return
+        viewModelScope.launchNonCancellable {
+            webtoonPositionWrites.withLock {
+                try {
+                    webtoonPositionDatabase.await {
+                        if (position == null) {
+                            webtoonPositionsQueries.deletePosition(id)
+                        } else {
+                            webtoonPositionsQueries.putPosition(id, position.pageIndex.toLong(), position.fraction)
+                        }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    logcat(LogPriority.WARN, error) { "Could not persist the webtoon position" }
+                }
+            }
+        }
+    }
+    // KMK <--
 
     /**
      * Saves the chapter last read history if incognito mode isn't on.
@@ -1272,7 +1339,7 @@ class ReaderViewModel @JvmOverloads constructor(
                 val uri = if (withAdjustments) {
                     val temporary = java.io.File.createTempFile("reader-adjusted-", ".png", context.cacheDir)
                     try {
-                        writeAdjustedReaderImage(context, readerPreferences, openPage, temporary)
+                        writeAdjustedReaderImage(readerPreferences, openPage, temporary)
                         imageSaver.save(Image.Page({ temporary.inputStream() }, "$filename-adjusted", location))
                     } finally {
                         temporary.delete()

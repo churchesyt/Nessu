@@ -544,6 +544,9 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        // KMK -->
+        (viewModel.state.value.viewer as? WebtoonViewer)?.saveVisiblePosition()
+        // KMK <--
         lifecycleScope.launchNonCancellable {
             viewModel.updateHistory()
         }

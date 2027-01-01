@@ -263,8 +263,6 @@
     <string name="nessu_reader_temperature">Color temperature</string>
     <string name="nessu_reader_gamma">Gamma</string>
     <string name="nessu_reader_sharpness">Sharpness</string>
-    <string name="nessu_reader_upscale">Scale2x image upscaling</string>
-    <string name="nessu_reader_upscale_large">Also upscale higher-resolution pages</string>
     <string name="nessu_save_image_adjusted">Save image with adjustments</string>
     <string name="nessu_save_first_page_adjusted">Save first page with adjustments</string>
     <string name="nessu_save_second_page_adjusted">Save second page with adjustments</string>
