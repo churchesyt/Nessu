@@ -47,6 +47,9 @@ fun MangaToolbar(
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
+    // KMK -->
+    onClickBetterSource: (() -> Unit)?,
+    // KMK <--
     onClickEditNotes: () -> Unit,
     // SY -->
     onClickEditInfo: (() -> Unit)?,
@@ -168,6 +171,16 @@ fun MangaToolbar(
                             ),
                         )
                     }
+                    // KMK -->
+                    onClickBetterSource?.let { findSource ->
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(KMR.strings.nessu_better_source),
+                                onClick = findSource,
+                            ),
+                        )
+                    }
+                    // KMK <--
                     if (onClickMigrate != null) {
                         add(
                             AppBar.OverflowAction(

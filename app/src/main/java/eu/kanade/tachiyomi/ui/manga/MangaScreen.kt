@@ -367,6 +367,13 @@ class MangaScreen(
             onEditFetchIntervalClicked = screenModel::showSetFetchIntervalDialog.takeIf {
                 successState.manga.favorite
             },
+            // KMK -->
+            onBetterSourceClicked = {
+                navigator.push(BetterSourceScreen(successState.manga.id))
+            }.takeIf {
+                successState.manga.source != MERGED_SOURCE_ID
+            },
+            // KMK <--
             onMigrateClicked = {
                 navigator.push(MigrationConfigScreen(successState.manga.id))
             }.takeIf {

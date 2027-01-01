@@ -328,4 +328,20 @@
     <string name="nessu_report_issue">Report an issue</string>
     <string name="nessu_chapter_use_entry_title">Use original entry title</string>
     <string name="nessu_no_published_preview">No published Nessu Preview with a compatible APK is available on GitHub yet.</string>
+    <string name="nessu_better_source">Find a better source</string>
+    <string name="nessu_better_source_select_sources">Choose sources</string>
+    <string name="nessu_better_source_selection_count">Sources (%1$d/%2$d)</string>
+    <string name="nessu_better_source_clear_sources">Clear</string>
+    <string name="nessu_better_source_search_progress">Searching installed sources (%1$d/%2$d)</string>
+    <string name="nessu_better_source_empty">No matching titles found in the installed sources.</string>
+    <string name="nessu_better_source_unavailable">%1$d sources unavailable or rate limited</string>
+    <string name="nessu_better_source_migration_error">Could not prepare the migration.</string>
+    <string name="nessu_better_source_compare">Compare chapters and width</string>
+    <string name="nessu_better_source_review_migration">Review migration</string>
+    <string name="nessu_better_source_unknown">Unavailable</string>
+    <string name="nessu_better_source_latest">Latest chapter ? %1$s ? %2$s</string>
+    <string name="nessu_better_source_chapter_counts">Available chapters ? %1$s ? %2$s</string>
+    <string name="nessu_better_source_no_common">No unambiguous matching chapter to compare.</string>
+    <string name="nessu_better_source_no_measurement">Page widths unavailable for chapter %1$s.</string>
+    <string name="nessu_better_source_widths">Chapter %1$s ? page widths in px ? %2$s ? %3$s</string>
 </resources>
