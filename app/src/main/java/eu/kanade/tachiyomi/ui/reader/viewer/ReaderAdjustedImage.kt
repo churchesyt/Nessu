@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -12,7 +11,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.source
-import tachiyomi.core.common.util.system.ImageUtil
 import java.io.File
 import java.io.InputStream
 import kotlin.math.pow
@@ -22,27 +20,22 @@ import kotlin.math.roundToInt
 private val exportDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 internal suspend fun writeAdjustedReaderImage(
-    context: Context,
     preferences: ReaderPreferences,
     openPage: () -> InputStream,
     destination: File,
 ): Unit = withContext(exportDispatcher) {
-    val mode = readerUpscaleMode(preferences.upscaleSmallPages.get(), preferences.upscaleLargePages.get())
     var bitmap = openPage().source().buffer().use { source ->
-        val animated = ImageUtil.isAnimatedAndSupported(source.peek())
-        upscaleReaderPage(context, source, animated, mode) ?: run {
-            val options = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-                inMutable = true
-            }
-            source.peek().inputStream().use { BitmapFactory.decodeStream(it, null, options) }
-            check(options.outWidth > 0 && options.outHeight > 0)
-            var sample = 1
-            while (options.outWidth.toLong() * options.outHeight / sample / sample > 8_000_000L) sample *= 2
-            options.inSampleSize = sample
-            options.inJustDecodeBounds = false
-            checkNotNull(source.inputStream().use { BitmapFactory.decodeStream(it, null, options) })
+        val options = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+            inMutable = true
         }
+        source.peek().inputStream().use { BitmapFactory.decodeStream(it, null, options) }
+        check(options.outWidth > 0 && options.outHeight > 0)
+        var sample = 1
+        while (options.outWidth.toLong() * options.outHeight / sample / sample > 8_000_000L) sample *= 2
+        options.inSampleSize = sample
+        options.inJustDecodeBounds = false
+        checkNotNull(source.inputStream().use { BitmapFactory.decodeStream(it, null, options) })
     }
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

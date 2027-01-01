@@ -13,12 +13,8 @@ import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
-import eu.kanade.tachiyomi.ui.reader.viewer.ReaderUpscaleMode
-import eu.kanade.tachiyomi.ui.reader.viewer.readerUpscaleModes
-import eu.kanade.tachiyomi.ui.reader.viewer.upscaleReaderPage
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -137,15 +133,7 @@ class PagerPageHolder(
                             progressIndicator?.setProgress(value)
                         }
                     }
-                    // KMK -->
-                    Page.State.Ready -> {
-                        var replacing = false
-                        readerUpscaleModes().collectLatest { mode ->
-                            setImage(mode, replacing)
-                            replacing = true
-                        }
-                    }
-                    // KMK <--
+                    Page.State.Ready -> setImage()
                     is Page.State.Error -> setError(state.error)
                 }
             }
@@ -182,12 +170,12 @@ class PagerPageHolder(
     /**
      * Called when the page is ready.
      */
-    // KMK -->
-    private suspend fun setImage(mode: ReaderUpscaleMode, replacing: Boolean) {
-        if (!replacing) {
-            progressIndicator?.setProgress(if (extraPage == null) 0 else 95)
+    private suspend fun setImage() {
+        if (extraPage == null) {
+            progressIndicator?.setProgress(0)
+        } else {
+            progressIndicator?.setProgress(95)
         }
-        // KMK <--
 
         val streamFn = page.stream ?: return
         val streamFn2 = extraPage?.stream
@@ -218,10 +206,6 @@ class PagerPageHolder(
                     }
                 }
             }
-            // KMK -->
-            if (replacing && isAnimated) return
-            val upscaled = upscaleReaderPage(context, source, isAnimated, mode)
-            // KMK <--
             withUIContext {
                 setImage(
                     source,
@@ -238,10 +222,6 @@ class PagerPageHolder(
                         landscapeZoomScaleType = viewer.config.landscapeZoomScaleType,
                         // KMK <--
                     ),
-                    // KMK -->
-                    upscaled = upscaled,
-                    preserveViewport = replacing,
-                    // KMK <--
                 )
                 if (!isAnimated) {
                     pageBackground = background
@@ -249,14 +229,9 @@ class PagerPageHolder(
                 removeErrorLayout()
             }
         } catch (e: Throwable) {
-            // KMK -->
-            if (e is CancellationException) throw e
-            // KMK <--
             logcat(LogPriority.ERROR, e)
             withUIContext {
-                // KMK -->
-                if (!replacing) setError(e)
-                // KMK <--
+                setError(e)
             }
         }
     }

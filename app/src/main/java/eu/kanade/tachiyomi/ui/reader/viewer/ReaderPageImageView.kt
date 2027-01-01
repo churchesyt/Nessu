@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.drawable.Animatable
@@ -165,31 +164,14 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
     }
 
-    // KMK -->
-    fun setImage(
-        source: BufferedSource,
-        isAnimated: Boolean,
-        config: Config,
-        upscaled: Bitmap? = null,
-        preserveViewport: Boolean = false,
-    ) {
-        // KMK <--
+    fun setImage(source: BufferedSource, isAnimated: Boolean, config: Config) {
         this.config = config
         if (isAnimated) {
             prepareAnimatedImageView()
             setAnimatedImage(source, config)
         } else {
             prepareNonAnimatedImageView()
-            // KMK -->
-            val viewport = if (preserveViewport && !isWebtoon) {
-                (pageView as? SubsamplingScaleImageView)?.takeIf { it.isReady }?.let { view ->
-                    view.center?.let { Viewport(view.scale, it, view.sWidth, view.sHeight) }
-                }
-            } else {
-                null
-            }
-            setNonAnimatedImage(upscaled?.let { BitmapDrawable(resources, it) } ?: source, config, viewport)
-            // KMK <--
+            setNonAnimatedImage(source, config)
         }
     }
 
@@ -338,9 +320,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
     private fun setNonAnimatedImage(
         data: Any,
         config: Config,
-        // KMK -->
-        viewport: Viewport? = null,
-        // KMK <--
     ) = (pageView as? SubsamplingScaleImageView)?.apply {
         setDoubleTapZoomDuration(config.zoomDuration.getSystemScaledDuration())
         setMinimumScaleType(config.minimumScaleType)
@@ -350,18 +329,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                 override fun onReady() {
                     setupZoom(config)
-                    // KMK -->
-                    if (viewport != null) {
-                        val widthRatio = sWidth.toFloat() / viewport.width
-                        val heightRatio = sHeight.toFloat() / viewport.height
-                        setScaleAndCenter(
-                            viewport.scale / widthRatio,
-                            PointF(viewport.center.x * widthRatio, viewport.center.y * heightRatio),
-                        )
-                    } else if (isVisibleOnScreen()) {
-                        landscapeZoom(true)
-                    }
-                    // KMK <--
+                    if (isVisibleOnScreen()) landscapeZoom(true)
                     this@ReaderPageImageView.onImageLoaded()
                 }
 
@@ -413,10 +381,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
         }
     }
-
-    // KMK -->
-    private data class Viewport(val scale: Float, val center: PointF, val width: Int, val height: Int)
-    // KMK <--
 
     private fun prepareAnimatedImageView() {
         if (pageView is AppCompatImageView) return

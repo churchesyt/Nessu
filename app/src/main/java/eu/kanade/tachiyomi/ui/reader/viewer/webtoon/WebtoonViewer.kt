@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
 import android.graphics.PointF
+import android.graphics.Rect
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -10,6 +11,7 @@ import android.view.animation.LinearInterpolator
 import androidx.annotation.ColorInt
 import androidx.core.app.ActivityCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
@@ -19,6 +21,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.model.WebtoonPosition
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
@@ -30,6 +33,7 @@ import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 
 /**
@@ -90,6 +94,58 @@ class WebtoonViewer(
     /* [EXH] private */
     var currentPage: Any? = null
 
+    // KMK -->
+    private data class PendingPosition(val page: ReaderPage, val fraction: Double)
+
+    private var pendingPosition: PendingPosition? = null
+
+    internal fun saveVisiblePosition() {
+        if (pendingPosition != null) return
+        val chapter = activity.viewModel.state.value.viewerChapters?.currChapter ?: return
+        val first = layoutManager.findFirstVisibleItemPosition()
+        val last = layoutManager.findLastVisibleItemPosition()
+        if (first == RecyclerView.NO_POSITION || last == RecyclerView.NO_POSITION) return
+        val visible = Rect()
+        for (index in first..last) {
+            val page = adapter.items.getOrNull(index) as? ReaderPage ?: continue
+            if (page.chapter !== chapter) continue
+            val holder = recycler.findViewHolderForAdapterPosition(index) as? WebtoonPageHolder ?: continue
+            val frame = holder.itemView
+            if (!holder.hasDecodedImage || frame.height <= 0 || !frame.getLocalVisibleRect(visible)) return
+            val fraction = (visible.top.toDouble() / frame.height).coerceIn(0.0, 1.0)
+            activity.viewModel.saveWebtoonPosition(chapter, WebtoonPosition(page.index, fraction))
+            return
+        }
+    }
+
+    internal fun onPageImageReady(page: ReaderPage, frame: View) {
+        val request = pendingPosition?.takeIf { it.page === page } ?: return
+        frame.doOnLayout {
+            recycler.post {
+                if (pendingPosition !== request || !frame.isAttachedToWindow) return@post
+                val position = adapter.items.indexOf(page)
+                if (position == RecyclerView.NO_POSITION || frame.height <= 0) {
+                    pendingPosition = null
+                    return@post
+                }
+                val offset = -(frame.height * request.fraction).roundToInt()
+                recycler.doOnNextLayout {
+                    if (pendingPosition === request) {
+                        pendingPosition = null
+                        onScrolled()
+                        saveVisiblePosition()
+                    }
+                }
+                layoutManager.scrollToPositionWithOffset(position, offset)
+            }
+        }
+    }
+
+    internal fun onPageImageFailed(page: ReaderPage) {
+        if (pendingPosition?.page === page) pendingPosition = null
+    }
+    // KMK <--
+
     private val threshold: Int =
         // KMK -->
         readerPreferences
@@ -108,6 +164,15 @@ class WebtoonViewer(
         recycler.adapter = adapter
         recycler.addOnScrollListener(
             object : RecyclerView.OnScrollListener() {
+                // KMK -->
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    when (newState) {
+                        RecyclerView.SCROLL_STATE_DRAGGING -> pendingPosition = null
+                        RecyclerView.SCROLL_STATE_IDLE -> saveVisiblePosition()
+                    }
+                }
+                // KMK <--
+
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     onScrolled()
 
@@ -300,7 +365,15 @@ class WebtoonViewer(
         if (recycler.isGone) {
             logcat { "Recycler first layout" }
             val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            // KMK -->
+            val saved = chapters.currChapter.webtoonPosition
+            val anchor = saved?.let { pages.getOrNull(it.pageIndex) }
+            if (anchor != null && saved != null && saved.fraction > 0.0) {
+                pendingPosition = PendingPosition(anchor, saved.fraction)
+            }
+            val fallback = pages.getOrNull(chapters.currChapter.requestedPage.coerceIn(0, pages.lastIndex.coerceAtLeast(0)))
+            (anchor ?: fallback)?.let(::scrollToPage)
+            // KMK <--
             recycler.isVisible = true
         }
     }
@@ -309,6 +382,13 @@ class WebtoonViewer(
      * Tells this viewer to move to the given [page].
      */
     override fun moveToPage(page: ReaderPage) {
+        // KMK -->
+        pendingPosition = null
+        scrollToPage(page)
+    }
+
+    private fun scrollToPage(page: ReaderPage) {
+        // KMK <--
         val position = adapter.items.indexOf(page)
         if (position != -1) {
             layoutManager.scrollToPositionWithOffset(position, 0)
@@ -321,6 +401,9 @@ class WebtoonViewer(
     }
 
     fun onScrolled(pos: Int? = null) {
+        // KMK -->
+        if (pendingPosition != null) return
+        // KMK <--
         val position = pos ?: layoutManager.findLastEndVisibleItemPosition()
         val item = adapter.items.getOrNull(position)
         val allowPreload = checkAllowPreload(item as? ReaderPage)

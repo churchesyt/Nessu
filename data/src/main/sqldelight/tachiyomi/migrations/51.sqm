@@ -1,0 +1,7 @@
+-- KMK -->
+CREATE TABLE webtoon_positions (
+    chapter_id INTEGER NOT NULL PRIMARY KEY REFERENCES chapters(_id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL CHECK (page_index >= 0),
+    page_fraction REAL NOT NULL CHECK (page_fraction BETWEEN 0.0 AND 1.0)
+);
+-- KMK <--

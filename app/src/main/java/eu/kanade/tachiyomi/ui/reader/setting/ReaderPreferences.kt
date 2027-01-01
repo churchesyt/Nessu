@@ -168,8 +168,6 @@ class ReaderPreferences(
     val imageTemperature: Preference<Int> = preferenceStore.getInt("reader_image_temperature", 0)
     val imageGamma: Preference<Int> = preferenceStore.getInt("reader_image_gamma", 100)
     val imageSharpness: Preference<Int> = preferenceStore.getInt("reader_image_sharpness", 0)
-    val upscaleSmallPages: Preference<Boolean> = preferenceStore.getBoolean("reader_upscale_small_pages", false)
-    val upscaleLargePages: Preference<Boolean> = preferenceStore.getBoolean("reader_upscale_large_pages", false)
     // KMK <--
 
     // endregion

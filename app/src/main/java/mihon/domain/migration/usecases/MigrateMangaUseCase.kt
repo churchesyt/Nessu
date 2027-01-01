@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import mihon.domain.migration.models.MigrationFlag
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.domain.category.interactor.GetCategories
@@ -62,8 +64,25 @@ class MigrateMangaUseCase(
         val flags = /* KMK --> */ presetFlags ?: /* KMK <-- */ sourcePreferences.migrationFlags.get()
 
         try {
-            updateMangaFromRemote(
+            // KMK -->
+            // Refresh the destination title and metadata before recognizing or syncing its chapters.
+            val refreshedTarget = updateMangaFromRemote(
                 manga = target,
+                fetchDetails = true,
+                throttleFunc = throttleFunc,
+            ).fold(
+                onSuccess = { it.manga },
+                onFailure = {
+                    currentCoroutineContext().ensureActive()
+                    target
+                },
+            )
+            currentCoroutineContext().ensureActive()
+            // KMK <--
+            updateMangaFromRemote(
+                // KMK -->
+                manga = refreshedTarget,
+                // KMK <--
                 fetchChapters = true,
                 // SY -->
                 throttleFunc = throttleFunc,
@@ -149,7 +168,9 @@ class MigrateMangaUseCase(
                         .firstOrNull { it.isTrackFrom(updatedTrack, current, currentSource) }
 
                     if (service != null) {
-                        service.migrateTrack(updatedTrack, target, targetSource)
+                        // KMK -->
+                        service.migrateTrack(updatedTrack, refreshedTarget, targetSource)
+                        // KMK <--
                     } else {
                         updatedTrack
                     }

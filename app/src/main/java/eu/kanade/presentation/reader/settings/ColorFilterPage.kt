@@ -151,17 +151,6 @@ private fun ImageAdjustments(preferences: ReaderPreferences) {
         ImageSlider(preferences.imageGamma, 50..200, stringResource(KMR.strings.nessu_reader_gamma))
         ImageSlider(preferences.imageSharpness, 0..100, stringResource(KMR.strings.nessu_reader_sharpness))
     }
-    CheckboxItem(
-        label = stringResource(KMR.strings.nessu_reader_upscale),
-        pref = preferences.upscaleSmallPages,
-    )
-    val upscaleEnabled by preferences.upscaleSmallPages.collectAsState()
-    if (upscaleEnabled) {
-        CheckboxItem(
-            label = stringResource(KMR.strings.nessu_reader_upscale_large),
-            pref = preferences.upscaleLargePages,
-        )
-    }
     TextButton(
         onClick = {
             preferences.imageSaturation.delete()
@@ -170,8 +159,6 @@ private fun ImageAdjustments(preferences: ReaderPreferences) {
             preferences.imageTemperature.delete()
             preferences.imageGamma.delete()
             preferences.imageSharpness.delete()
-            preferences.upscaleSmallPages.delete()
-            preferences.upscaleLargePages.delete()
         },
         modifier = Modifier.padding(horizontal = 8.dp),
     ) {
